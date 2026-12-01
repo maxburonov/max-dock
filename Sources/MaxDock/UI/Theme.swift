@@ -214,6 +214,15 @@ struct Kbd: View {
 struct AccentButtonStyle: ButtonStyle {
     var color: Color? = nil
     func makeBody(configuration: Configuration) -> some View {
+        AccentLabel(configuration: configuration, color: color)
+    }
+}
+
+private struct AccentLabel: View {
+    let configuration: ButtonStyleConfiguration
+    let color: Color?
+    @Environment(\.isEnabled) var enabled
+    var body: some View {
         configuration.label
             .font(.system(size: 13, weight: .semibold))
             .lineLimit(1)
@@ -221,6 +230,7 @@ struct AccentButtonStyle: ButtonStyle {
             .background(Capsule().fill(color ?? Color.white).opacity(configuration.isPressed ? 0.75 : 1))
             .foregroundStyle(color == nil ? Theme.ink : Color.white)
             .fixedSize()
+            .opacity(enabled ? 1 : 0.45)
     }
 }
 
@@ -241,11 +251,13 @@ struct GhostButtonStyle: ButtonStyle {
 struct Chip: View {
     let title: String
     let on: Bool
+    var fill = false
     var body: some View {
         Text(title)
             .font(.system(size: 12, weight: on ? .semibold : .medium))
             .lineLimit(1)
             .padding(.horizontal, 13).padding(.vertical, 6)
+            .frame(maxWidth: fill ? .infinity : nil)
             .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.10)))
             .overlay(Capsule().strokeBorder(Color.white.opacity(on ? 0 : 0.16), lineWidth: 0.5))
             .foregroundStyle(on ? Theme.ink : .white.opacity(0.9))

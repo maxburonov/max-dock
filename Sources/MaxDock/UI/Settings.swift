@@ -62,6 +62,7 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 860, minHeight: 560)
         .background(
             ZStack {
@@ -420,7 +421,7 @@ struct ConverterSettings: View {
         VStack(alignment: .leading, spacing: 10) {
             SettingRow(title: "ffmpeg", sub: ConverterModel.ffmpeg ?? T("Topilmadi — MP3 va WebP uchun kerak: brew install ffmpeg",
                                                                         "Not found — needed for MP3 and WebP: brew install ffmpeg",
-                                                                        "Не найден — нужен для MP3 и WebP: brew install ffmpeg")) {
+                                                                        "Не найден — нужен для MP3 и WebP: brew install ffmpeg"), last: true) {
                 Image(systemName: ConverterModel.ffmpeg == nil ? "exclamationmark.triangle.fill" : "checkmark.seal.fill")
                     .foregroundStyle(ConverterModel.ffmpeg == nil ? Theme.amber : Theme.green)
             }

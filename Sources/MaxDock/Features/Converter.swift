@@ -415,7 +415,7 @@ struct ConverterView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], alignment: .leading, spacing: 8) {
                     ForEach(ConvFormat.allCases) { f in
                         Button { model.format = f } label: {
-                            Chip(title: f.title, on: model.format == f).frame(maxWidth: .infinity)
+                            Chip(title: f.title, on: model.format == f, fill: true).contentShape(Capsule())
                         }.buttonStyle(.plain)
                     }
                 }
@@ -443,7 +443,6 @@ struct ConverterView: View {
                 Button(T("Konvertatsiya", "Convert", "Конвертировать")) { model.start() }
                     .buttonStyle(AccentButtonStyle())
                     .disabled(model.pending.isEmpty || model.running)
-                    .opacity(model.pending.isEmpty ? 0.5 : 1)
             }
             .padding(.bottom, 16)
         }

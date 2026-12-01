@@ -46,6 +46,7 @@ final class AppController: NSObject, NSPopoverDelegate {
     let updater = AutoUpdater()
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
+    private var popoverHost: NSHostingController<AnyView>?
     private var permTimer: Timer?
     private var lastAX = false
 
@@ -158,11 +159,17 @@ final class AppController: NSObject, NSPopoverDelegate {
         popover.animates = true
         popover.appearance = NSAppearance(named: .darkAqua)
         popover.delegate = self
-        let hc = NSHostingController(rootView: MenuBarView(close: { [weak self] in self?.popover.performClose(nil) })
-            .environment(\.colorScheme, .dark))
+        let hc = NSHostingController(rootView: menuRoot())
         hc.sizingOptions = .preferredContentSize
         popover.contentViewController = hc
+        popoverHost = hc
         updateStatusIcon()
+    }
+
+    private func menuRoot() -> AnyView {
+        AnyView(MenuBarView(close: { [weak self] in self?.popover.performClose(nil) })
+            .environment(\.colorScheme, .dark)
+            .id(UUID()))
     }
 
     func updateStatusIcon() {
@@ -178,6 +185,7 @@ final class AppController: NSObject, NSPopoverDelegate {
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         if popover.isShown { popover.performClose(nil); return }
         AudioModel.shared.refresh()
+        popoverHost?.rootView = menuRoot()   // modullar o'zgargan bo'lsa — yangilanadi
         popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }
