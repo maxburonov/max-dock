@@ -16,6 +16,7 @@ struct ClipItem: Codable, Identifiable, Equatable {
     var bundleID: String?
     var date = Date()
     var pinned = false
+    var hash: Int?
 
     var title: String {
         switch kind {
@@ -69,7 +70,7 @@ final class ClipboardStore: ObservableObject {
     private var timer: Timer?
     private var saveWork: DispatchWorkItem?
 
-    static var imagesDir: URL {
+    nonisolated static var imagesDir: URL {
         let u = Paths.support.appendingPathComponent("Clipboard", isDirectory: true)
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
@@ -147,7 +148,7 @@ final class ClipboardStore: ObservableObject {
             let name = UUID().uuidString + ".png"
             do {
                 try png.write(to: ClipboardStore.imagesDir.appendingPathComponent(name))
-                item = ClipItem(kind: .image, imageFile: name)
+                item = ClipItem(kind: .image, imageFile: name, hash: png.hashValue)
             } catch { return }
         }
         guard var new = item else { return }
@@ -180,9 +181,8 @@ final class ClipboardStore: ObservableObject {
         switch a.kind {
         case .file: return a.files == b.files
         case .image:
-            guard let x = a.imageURL, let y = b.imageURL,
-                  let dx = try? Data(contentsOf: x), let dy = try? Data(contentsOf: y) else { return false }
-            return dx == dy
+            guard let x = a.hash, let y = b.hash else { return false }
+            return x == y
         default: return a.text == b.text
         }
     }
@@ -304,7 +304,7 @@ final class ClipboardStore: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: w)
     }
 
-    private func saveNow() {
+    func saveNow() {
         let toSave = persist ? items : items.filter(\.pinned)
         let url = dbURL
         if let d = try? JSONEncoder().encode(toSave) {

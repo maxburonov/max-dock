@@ -24,6 +24,7 @@ final class DockPreviewController {
     private var hideWork: DispatchWorkItem?
     private var iconFrame: CGRect = .zero   // AppKit koordinatalarida
     private var rootSet = false
+    private var trailing: DispatchWorkItem?
     @AppStorageCompat("dock.delay") var delay: Double = 0.35
 
     func start() {
@@ -61,7 +62,24 @@ final class DockPreviewController {
     }
 
     private func mouseMoved() {
-        guard Date().timeIntervalSince(lastCheck) > 0.07 else { return }
+        let dt = Date().timeIntervalSince(lastCheck)
+        guard dt > 0.07 else {
+            // Sichqoncha to'xtab qolsa ham oxirgi holat tekshirilsin
+            if trailing == nil {
+                let w = DispatchWorkItem {
+                    Task { @MainActor in
+                        let c = DockPreviewController.shared
+                        c.trailing = nil
+                        c.mouseMoved()
+                    }
+                }
+                trailing = w
+                DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, 0.075 - dt), execute: w)
+            }
+            return
+        }
+        trailing?.cancel()
+        trailing = nil
         lastCheck = Date()
         let m = NSEvent.mouseLocation
         if let p = panel, p.isVisible, NSMouseInRect(m, p.frame.insetBy(dx: -8, dy: -8), false) {

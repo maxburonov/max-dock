@@ -17,6 +17,7 @@ final class AltTabController {
     private var panel: FloatingPanel?
     private var poll: Timer?
     private var visible = false
+    private var hold: NSEvent.ModifierFlags = .option
 
     /// ⌥Tab / ⌥⇧Tab
     func step(_ dir: Int) {
@@ -29,6 +30,12 @@ final class AltTabController {
             return
         }
         if !visible {
+            let m = HK.altTab.key?.mods ?? Hotkey.opt
+            var f: NSEvent.ModifierFlags = []
+            if m & Hotkey.opt != 0 { f.insert(.option) }
+            if m & Hotkey.cmd != 0 { f.insert(.command) }
+            if m & Hotkey.ctrl != 0 { f.insert(.control) }
+            hold = f.isEmpty ? .option : f
             open()
             // Birinchi bosish — ikkinchi oynaga (oldingi faol oyna)
             model.selected = model.windows.count > 1 ? (dir > 0 ? 1 : model.windows.count - 1) : 0
@@ -61,11 +68,11 @@ final class AltTabController {
 
     private func checkModifier() {
         guard visible else { return }
-        if !NSEvent.modifierFlags.contains(.option) { commit(model.selected) }
+        if NSEvent.modifierFlags.intersection(hold).isEmpty { commit(model.selected) }
     }
 
     private func registerTempKeys() {
-        let o = Hotkey.opt
+        let o = Hotkey.carbonMods(hold)
         HotkeyCenter.shared.register("tmp.esc", Hotkey(kVK_Escape, o)) { AltTabController.shared.cancel() }
         HotkeyCenter.shared.register("tmp.left", Hotkey(kVK_LeftArrow, o)) { AltTabController.shared.step(-1) }
         HotkeyCenter.shared.register("tmp.right", Hotkey(kVK_RightArrow, o)) { AltTabController.shared.step(1) }

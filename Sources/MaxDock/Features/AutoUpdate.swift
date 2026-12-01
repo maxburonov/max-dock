@@ -214,7 +214,7 @@ final class AutoUpdater: ObservableObject {
                 if let self, self.autoCheck {
                     await self.check(silent: true)
                     // Siz ilovada ishlayotganda (oyna ochiq) o'zi yopilib qolmasin
-                    if self.autoInstall, self.isAvailable, Installer.canSelfUpdate(),
+                    if self.autoInstall, self.isAvailable, Installer.canSelfUpdate(), !ConverterModel.shared.running,
                        !SettingsWindow.isVisible {
                         await self.install()
                     }

@@ -125,9 +125,11 @@ struct ToastView: View {
 enum Toast {
     private static var panel: FloatingPanel?
     private static var hideWork: DispatchWorkItem?
+    private static var gen = 0
 
     static func show(_ title: String, _ subtitle: String? = nil, icon: String = "checkmark",
                      color: Color = Theme.brand, actions: [ToastAction] = [], seconds: Double = 2.6) {
+        gen += 1
         let p = panel ?? FloatingPanel(key: false)
         panel = p
         p.level = .statusBar
@@ -152,11 +154,12 @@ enum Toast {
 
     static func hide() {
         guard let p = panel, p.isVisible else { return }
+        let g = gen
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.18
             p.animator().alphaValue = 0
         }, completionHandler: {
-            Task { @MainActor in p.orderOut(nil) }
+            Task { @MainActor in if Toast.gen == g { p.orderOut(nil) } }
         })
     }
 }

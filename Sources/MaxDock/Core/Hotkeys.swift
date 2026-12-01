@@ -217,6 +217,12 @@ final class HotkeyCenter {
         guard let key else { return false }
         let id = nextID
         nextID += 1
+        if suspended {
+            ids[name] = id
+            keys[name] = key
+            actions[id] = action
+            return true
+        }
         var ref: EventHotKeyRef?
         let hkID = EventHotKeyID(signature: OSType(0x4D584443), id: id) // 'MXDC'
         let st = RegisterEventHotKey(key.keyCode, key.mods, hkID, GetApplicationEventTarget(), 0, &ref)
@@ -235,7 +241,7 @@ final class HotkeyCenter {
     }
 
     func unregisterAll(prefix: String) {
-        for n in refs.keys where n.hasPrefix(prefix) { unregister(n) }
+        for n in Set(refs.keys).union(keys.keys) where n.hasPrefix(prefix) { unregister(n) }
     }
 
     func isRegistered(_ name: String) -> Bool { refs[name] != nil }
@@ -247,16 +253,14 @@ final class HotkeyCenter {
         suspended = on
         if on {
             for (_, r) in refs { UnregisterEventHotKey(r) }
+            refs.removeAll()
         } else {
-            let saved = keys
-            for (name, key) in saved {
+            for (name, key) in keys {
                 guard let id = ids[name] else { continue }
                 var ref: EventHotKeyRef?
                 let hkID = EventHotKeyID(signature: OSType(0x4D584443), id: id)
                 if RegisterEventHotKey(key.keyCode, key.mods, hkID, GetApplicationEventTarget(), 0, &ref) == noErr, let ref {
                     refs[name] = ref
-                } else {
-                    refs.removeValue(forKey: name)
                 }
             }
         }
@@ -351,7 +355,7 @@ enum Selection {
         try? await Task.sleep(nanoseconds: 30_000_000)
         KeySim.paste()
         if restore {
-            try? await Task.sleep(nanoseconds: 400_000_000)
+            try? await Task.sleep(nanoseconds: 700_000_000)
             snapshot.restore()
             ClipboardStore.shared.syncChangeCount()
         }

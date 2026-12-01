@@ -113,7 +113,7 @@ enum WindowList {
         let me = ProcessInfo.processInfo.processIdentifier
         let opts: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let raw = (CGWindowListCopyWindowInfo(opts, kCGNullWindowID) as? [[String: Any]]) ?? []
-        let apps = Dictionary(uniqueKeysWithValues: NSWorkspace.shared.runningApplications.map { ($0.processIdentifier, $0) })
+        let apps = Dictionary(NSWorkspace.shared.runningApplications.map { ($0.processIdentifier, $0) }, uniquingKeysWith: { a, _ in a })
         var out: [WinInfo] = []
         var seen = Set<CGWindowID>()
         for w in raw {
@@ -161,6 +161,7 @@ enum WindowList {
             AXUIElementSetAttributeValue(el, kAXMainAttribute as CFString, kCFBooleanTrue)
             AXUIElementPerformAction(el, kAXRaiseAction as CFString)
         }
+        AXUIElementSetAttributeValue(AXUIElementCreateApplication(w.pid), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         NSRunningApplication(processIdentifier: w.pid)?.activate(options: [.activateIgnoringOtherApps])
     }
 

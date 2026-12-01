@@ -136,8 +136,19 @@ final class SnapController {
             guard let p = AX.point(w), let s = dragStart, hypot(p.x - s.x, p.y - s.y) > 4 else { return }
             dragMoved = true
         }
-        let m = NSEvent.mouseLocation
-        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(m, $0.frame, false) }) else { return }
+        if let (l, screen) = zone(at: NSEvent.mouseLocation) {
+            if pending?.0 != l || pending?.1 != screen {
+                pending = (l, screen)
+                showOverlay(l.rect(in: screen.visibleFrame))
+            }
+        } else if pending != nil {
+            pending = nil
+            hideOverlay()
+        }
+    }
+
+    private func zone(at m: NSPoint) -> (SnapLayout, NSScreen)? {
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(m, $0.frame, false) }) else { return nil }
         let f = screen.frame, e: CGFloat = 6, corner: CGFloat = 60
         var l: SnapLayout?
         let nearL = m.x <= f.minX + e, nearR = m.x >= f.maxX - e
@@ -150,20 +161,12 @@ final class SnapController {
         else if nearR { l = .right }
         else if nearT { l = .max }
         else if nearB && m.x > f.midX - 150 && m.x < f.midX + 150 { l = .thirdC }
-        if let l {
-            if pending?.0 != l || pending?.1 != screen {
-                pending = (l, screen)
-                showOverlay(l.rect(in: screen.visibleFrame))
-            }
-        } else if pending != nil {
-            pending = nil
-            hideOverlay()
-        }
+        return l.map { ($0, screen) }
     }
 
     private func mouseUp() {
         defer { dragWindow = nil; dragMoved = false; pending = nil; hideOverlay() }
-        guard dragMoved, let w = dragWindow, let (l, screen) = pending else { return }
+        guard dragMoved, let w = dragWindow, let (l, screen) = zone(at: NSEvent.mouseLocation) else { return }
         let cur = AX.frame(w) ?? .zero
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             Task { @MainActor in SnapController.shared.place(w, l, on: screen, current: cur) }

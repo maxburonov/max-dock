@@ -135,7 +135,7 @@ struct SnippetsSettings: View {
                         .font(.system(size: 12.5, design: .monospaced))
                     TextField(T("Matn", "Text", "Текст"), text: $s.text, axis: .vertical)
                         .textFieldStyle(.roundedBorder).lineLimit(1...4)
-                    Button { store.snippets.removeAll { $0.id == s.id } } label: { Image(systemName: "minus.circle") }
+                    Button { let id = s.id; DispatchQueue.main.async { store.snippets.removeAll { $0.id == id } } } label: { Image(systemName: "minus.circle") }
                         .buttonStyle(.plain).foregroundStyle(Theme.muted)
                 }
             }

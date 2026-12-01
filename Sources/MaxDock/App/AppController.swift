@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import ServiceManagement
+import ApplicationServices
 
 @main
 enum MaxDockMain {
@@ -28,6 +29,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        ClipboardStore.shared.saveNow()
+    }
+
     func application(_ application: NSApplication, open urls: [URL]) {
         ConverterWindow.show(files: urls.filter(\.isFileURL))
     }
@@ -45,6 +50,8 @@ final class AppController: NSObject, NSPopoverDelegate {
     private var lastAX = false
 
     func launch() {
+        // Osilib qolgan ilova Max Dock'ni ham to'xtatib qo'ymasin
+        AXUIElementSetMessagingTimeout(AX.systemWide, 0.3)
         setupStatusItem()
         AudioModel.shared.statusChanged = { [weak self] in self?.updateStatusIcon() }
         AwakeModel.shared.statusChanged = { [weak self] in self?.updateStatusIcon() }
@@ -94,13 +101,18 @@ final class AppController: NSObject, NSPopoverDelegate {
 
     func applyHotkeys() {
         let hc = HotkeyCenter.shared
+        var failed: [String] = []
         for hk in HK.allCases {
             hc.unregister("hk.\(hk.rawValue)")
             guard hk.module.isOn, let key = hk.key else { continue }
             let ok = hc.register("hk.\(hk.rawValue)", key) { AppController.perform(hk) }
-            if !ok { NSLog("Max Dock: \(key.display) band — \(hk.rawValue)") }
+            if !ok { failed.append("\(key.display) — \(hk.title)") }
         }
         AppKeysStore.shared.register()
+        if !failed.isEmpty && !HotkeyCenter.shared.suspended {
+            Toast.show(T("Ba'zi tugmalar band", "Some shortcuts are taken", "Некоторые сочетания заняты"),
+                       failed.prefix(3).joined(separator: "\n"), icon: "keyboard", color: Theme.amber, seconds: 4)
+        }
     }
 
     static func perform(_ hk: HK) {

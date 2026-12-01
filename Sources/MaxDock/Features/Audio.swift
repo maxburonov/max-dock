@@ -173,11 +173,17 @@ enum CA {
     }
 
     static func inputVolumeZero(_ id: AudioDeviceID) -> Bool {
-        var v = addr(kAudioDevicePropertyVolumeScalar, kAudioDevicePropertyScopeInput)
-        guard AudioObjectHasProperty(id, &v) else { return false }
-        var cur: Float32 = 1
-        var size = UInt32(MemoryLayout<Float32>.size)
-        return AudioObjectGetPropertyData(id, &v, 0, nil, &size, &cur) == noErr && cur < 0.001
+        var found = false
+        for el in [kAudioObjectPropertyElementMain, 1, 2] as [AudioObjectPropertyElement] {
+            var v = addr(kAudioDevicePropertyVolumeScalar, kAudioDevicePropertyScopeInput, el)
+            guard AudioObjectHasProperty(id, &v) else { continue }
+            var cur: Float32 = 1
+            var size = UInt32(MemoryLayout<Float32>.size)
+            guard AudioObjectGetPropertyData(id, &v, 0, nil, &size, &cur) == noErr else { continue }
+            found = true
+            if cur >= 0.001 { return false }
+        }
+        return found
     }
 }
 
@@ -215,7 +221,7 @@ final class AudioModel: ObservableObject {
         input = CA.defaultDevice(input: true)
         rate = CA.sampleRate(output)
         rates = CA.sampleRates(output)
-        let m = CA.inputMuted(input) ?? CA.inputVolumeZero(input)
+        let m = (CA.inputMuted(input) ?? false) || CA.inputVolumeZero(input)
         if m != micMuted { micMuted = m; statusChanged?() }
     }
 
@@ -223,7 +229,7 @@ final class AudioModel: ObservableObject {
     func setInput(_ d: AudioDevice) { CA.setDefault(d.id, input: true); refresh() }
     func setRate(_ r: Double) { CA.setSampleRate(output, r); refresh() }
 
-    func toggleMic() { setMic(muted: !micMuted) }
+    func toggleMic() { refresh(); setMic(muted: !micMuted) }
 
     func setMic(muted: Bool) {
         let id = CA.defaultDevice(input: true)

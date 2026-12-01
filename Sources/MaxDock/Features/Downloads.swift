@@ -56,7 +56,7 @@ final class DownloadsSorter: ObservableObject {
     @Published var rules: [SortRule] = [] { didSet { saveRules() } }
     @Published var counts: [SortCategory: Int] = [:]
     @Published var lastBatch: [(from: URL, to: URL)] = []
-    @Published var cleanDMG: Bool = UserDefaults.standard.object(forKey: "dl.cleanDMG") as? Bool ?? true {
+    @Published var cleanDMG: Bool = UserDefaults.standard.object(forKey: "dl.cleanDMG") as? Bool ?? false {
         didSet { UserDefaults.standard.set(cleanDMG, forKey: "dl.cleanDMG") }
     }
 
@@ -121,43 +121,91 @@ final class DownloadsSorter: ObservableObject {
 
     private static let partial: Set<String> = ["crdownload", "download", "part", "partial", "opdownload", "tmp", "td", "!ut", "aria2", "filepart"]
 
-    /// Tartiblaydi. manual=true — "Hozir tartiblash" tugmasi (yoshiga qaramaydi)
+    private var lastSize: [String: Int] = [:]
+    private var moving = false
+
+    /// Yoqilgan vaqt — undan oldin yuklanganlarga avtomatik tegilmaydi (faqat "Hozir tartiblash" bilan)
+    private var since: Date {
+        let k = "dl.since"
+        if let t = UserDefaults.standard.object(forKey: k) as? Double { return Date(timeIntervalSince1970: t) }
+        let now = Date()
+        UserDefaults.standard.set(now.timeIntervalSince1970, forKey: k)
+        return now
+    }
+
+    /// Tartiblaydi. manual=true — "Hozir tartiblash" tugmasi
     func sort(manual: Bool) {
+        guard !moving else { return }
         let catFolders = Set(SortCategory.allCases.map { name($0) })
-        guard let items = try? fm.contentsOfDirectory(at: folder,
-                                                       includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
-                                                       options: [.skipsHiddenFiles]) else { return }
-        var moved: [(URL, URL)] = []
+        let keys: [URLResourceKey] = [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey, .addedToDirectoryDateKey]
+        guard let items = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])
+        else { return }
+        let downloadsPath = folder.resolvingSymlinksInPath().standardizedFileURL.path
+        let enabledAt = since
+        var plan: [(URL, URL)] = []
+        var seen = Set<String>()
         for u in items {
             let name = u.lastPathComponent
             if catFolders.contains(name) { continue }
-            guard let v = try? u.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey]) else { continue }
+            guard let v = try? u.resourceValues(forKeys: Set(keys)), v.isRegularFile == true else { continue }  // papka/.app — yo'q
             let ext = u.pathExtension.lowercased()
-            guard v.isRegularFile == true else { continue }   // papka va .app paketlariga tegmaymiz
+            let size = v.fileSize ?? 0
+            seen.insert(u.path)
+            if size == 0 { continue }                                             // bo'sh joy egallovchi fayl
             if DownloadsSorter.partial.contains(ext) { continue }
-            // Hali yozilayotgan fayl: yonida .crdownload/.download bor yoki yaqinda o'zgargan
-            if DownloadsSorter.partial.contains(where: { fm.fileExists(atPath: u.path + "." + $0) }) { continue }
-            if !manual, let d = v.contentModificationDate, Date().timeIntervalSince(d) < 8 { continue }
-
+            // Yonida yuklanish fayli bor (.crdownload, .part, .ytdl, .aria2 ...)
+            let stem = u.deletingPathExtension().path
+            if DownloadsSorter.partial.union(["ytdl"]).contains(where: { fm.fileExists(atPath: u.path + "." + $0) || fm.fileExists(atPath: stem + "." + $0) }) { continue }
+            // yt-dlp oraliq fayllari: video.f137.mp4, video.temp.mp4
+            let ln = name.lowercased()
+            if ln.range(of: #"\.f\d+\.[a-z0-9]+$"#, options: .regularExpression) != nil || ln.contains(".temp.") || ln.contains(".part-") { continue }
+            // Yaqinda o'zgargan — hali yozilayotgan bo'lishi mumkin
+            let minAge: TimeInterval = manual ? 5 : 60
+            if let d = v.contentModificationDate, Date().timeIntervalSince(d) < minAge { continue }
+            if !manual {
+                if let added = v.addedToDirectoryDate, added < enabledAt { continue }
+                // Hajmi ikki tekshiruv orasida o'zgarmagan bo'lishi kerak
+                if lastSize[u.path] != size { lastSize[u.path] = size; continue }
+            }
             guard let destDir = destination(for: ext) else { continue }
+            if destDir.resolvingSymlinksInPath().standardizedFileURL.path == downloadsPath { continue }
             if destDir.path.hasPrefix("/Volumes/") {
                 let vol = "/Volumes/" + (destDir.path.dropFirst(9).split(separator: "/").first ?? "")
                 guard fm.fileExists(atPath: vol) else { continue }   // T9 ulanmagan
             }
-            do {
-                try fm.createDirectory(at: destDir, withIntermediateDirectories: true)
-                let to = Paths.unique(destDir.appendingPathComponent(name))
-                try fm.moveItem(at: u, to: to)
-                moved.append((u, to))
-            } catch { continue }
+            plan.append((u, destDir))
         }
+        lastSize = lastSize.filter { seen.contains($0.key) }
         if cleanDMG { cleanupInstallers() }
-        refreshCounts()
-        guard !moved.isEmpty else {
+        guard !plan.isEmpty else {
+            refreshCounts()
             if manual { Toast.show(T("Hammasi joyida", "Already tidy", "Всё уже на местах"), nil, icon: "checkmark", color: Theme.lime, seconds: 1.4) }
             return
         }
-        lastBatch = moved.map { (from: $0.0, to: $0.1) }
+        // Ko'chirish fonda: boshqa diskka (T9) katta fayl ilovani qotirib qo'ymasin
+        moving = true
+        Task.detached(priority: .utility) {
+            let fm = FileManager()
+            var moved: [(URL, URL)] = []
+            for (u, destDir) in plan {
+                do {
+                    try fm.createDirectory(at: destDir, withIntermediateDirectories: true)
+                    let to = Paths.unique(destDir.appendingPathComponent(u.lastPathComponent))
+                    try fm.moveItem(at: u, to: to)
+                    moved.append((u, to))
+                } catch { continue }
+            }
+            let result = moved
+            await MainActor.run { DownloadsSorter.shared.finished(result) }
+        }
+    }
+
+    private func finished(_ moved: [(URL, URL)]) {
+        moving = false
+        refreshCounts()
+        guard !moved.isEmpty else { return }
+        let batch = moved.map { (from: $0.0, to: $0.1) }
+        lastBatch = batch
         let first = moved[0]
         let title = moved.count == 1
             ? "\(first.1.lastPathComponent) → \(first.1.deletingLastPathComponent().lastPathComponent)"
@@ -165,7 +213,7 @@ final class DownloadsSorter: ObservableObject {
         Toast.show(title, "Max Dock", icon: "arrow.down.doc.fill", color: Theme.lime,
                    actions: [
                        ToastAction(title: T("Ochish", "Open", "Открыть")) { NSWorkspace.shared.activateFileViewerSelecting(moved.map { $0.1 }) },
-                       ToastAction(title: T("Qaytarish", "Undo", "Отменить")) { DownloadsSorter.shared.undo() },
+                       ToastAction(title: T("Qaytarish", "Undo", "Отменить")) { DownloadsSorter.shared.undo(batch) },
                    ])
     }
 
@@ -177,12 +225,13 @@ final class DownloadsSorter: ObservableObject {
         return folder.appendingPathComponent(name(c), isDirectory: true)
     }
 
-    func undo() {
+    func undo(_ b: [(from: URL, to: URL)]? = nil) {
+        let batch = b ?? lastBatch
         var n = 0
-        for m in lastBatch.reversed() where fm.fileExists(atPath: m.to.path) && !fm.fileExists(atPath: m.from.path) {
+        for m in batch.reversed() where fm.fileExists(atPath: m.to.path) && !fm.fileExists(atPath: m.from.path) {
             if (try? fm.moveItem(at: m.to, to: m.from)) != nil { n += 1 }
         }
-        lastBatch = []
+        if b == nil || batch.map(\.to) == lastBatch.map(\.to) { lastBatch = [] }
         refreshCounts()
         if n > 0 { Toast.show(T("Qaytarildi: \(n)", "Restored: \(n)", "Возвращено: \(n)"), nil, icon: "arrow.uturn.backward", color: Theme.lime, seconds: 1.4) }
     }
@@ -258,7 +307,7 @@ struct DownloadsSettings: View {
             HStack {
                 Button(T("Hozir tartiblash", "Sort now", "Разложить сейчас")) { s.sort(manual: true) }
                     .buttonStyle(AccentButtonStyle(color: Theme.lime))
-                Button(T("↶ Oxirgisini qaytarish", "↶ Undo last", "↶ Отменить")) { s.undo() }
+                Button(T("↶ Oxirgisini qaytarish", "↶ Undo last", "↶ Отменить")) { s.undo(nil) }
                     .buttonStyle(GhostButtonStyle()).disabled(s.lastBatch.isEmpty)
             }.padding(.top, 4)
         }

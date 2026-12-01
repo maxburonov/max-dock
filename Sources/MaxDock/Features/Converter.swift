@@ -228,9 +228,14 @@ enum Convert {
     }
 
     static func image(src: URL, dst: URL, format: ConvFormat) throws {
-        guard let source = CGImageSourceCreateWithURL(src as CFURL, nil),
-              var img = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
-        else { throw ConvError.unsupported }
+        guard let source = CGImageSourceCreateWithURL(src as CFURL, nil) else { throw ConvError.unsupported }
+        // EXIF burilishini hisobga olamiz (iPhone rasmlari yonboshlab chiqmasin)
+        let p = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let maxPx = max(p?[kCGImagePropertyPixelWidth] as? Int ?? 0, p?[kCGImagePropertyPixelHeight] as? Int ?? 0)
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                     kCGImageSourceCreateThumbnailWithTransform: true,
+                                     kCGImageSourceThumbnailMaxPixelSize: max(1, maxPx)]
+        guard var img = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary) else { throw ConvError.unsupported }
         var type = UTType.png
         var props: [CFString: Any] = [:]
         if format == .jpg3000 {
@@ -252,6 +257,8 @@ enum Convert {
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { throw ConvError.unsupported }
         ctx.interpolationQuality = .high
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))
         ctx.draw(cut, in: CGRect(x: 0, y: 0, width: side, height: side))
         guard let out = ctx.makeImage() else { throw ConvError.unsupported }
         return out

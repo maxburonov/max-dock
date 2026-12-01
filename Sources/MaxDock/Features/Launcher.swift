@@ -38,12 +38,12 @@ final class AppIndex {
         let roots = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities",
                      "\(home)/Applications", "/System/Library/CoreServices/Applications"]
         var seen = Set<String>()
-        var out: [(String, URL)] = []
+        var out: [(name: String, url: URL)] = []
         func add(_ u: URL) {
             let key = u.resolvingSymlinksInPath().path
             guard !seen.contains(key) else { return }
             seen.insert(key)
-            out.append((fm.displayName(atPath: u.path).replacingOccurrences(of: ".app", with: ""), u))
+            out.append((name: fm.displayName(atPath: u.path).replacingOccurrences(of: ".app", with: ""), url: u))
         }
         for r in roots {
             guard let items = try? fm.contentsOfDirectory(at: URL(fileURLWithPath: r), includingPropertiesForKeys: nil,
@@ -279,7 +279,7 @@ final class LauncherModel: ObservableObject {
     }
 
     func commands() -> [(String, String, () -> Void)] {
-        [
+        var list: [(String, String, () -> Void)] = [
             (T("Max Dock sozlamalari", "Max Dock settings", "Настройки Max Dock"), "Max Dock", { SettingsWindow.show() }),
             (T("Uyg'oq rejim", "Keep awake", "Не спать"), T("Mac uxlamasin — yoqish/o'chirish", "Toggle keep awake", "Вкл/выкл"),
              { AwakeModel.shared.toggle() }),
@@ -289,10 +289,13 @@ final class LauncherModel: ObservableObject {
             (T("Mac'ni uxlatish", "Sleep Mac", "Сон"), "pmset sleepnow", { Shell.run("/usr/bin/pmset", ["sleepnow"]) }),
             (T("Ekranni o'chirish", "Turn display off", "Выключить экран"), "pmset displaysleepnow",
              { Shell.run("/usr/bin/pmset", ["displaysleepnow"]) }),
-        ] + ModesStore.shared.modes.map { m in
-            (T("Rejim: \(m.name)", "Mode: \(m.name)", "Режим: \(m.name)"), T("Ish rejimini yoqish", "Activate work mode", "Включить режим"),
-             { ModesStore.shared.activate(m) })
+        ]
+        for m in ModesStore.shared.modes {
+            let title: String = T("Rejim: \(m.name)", "Mode: \(m.name)", "Режим: \(m.name)")
+            let sub: String = T("Ish rejimini yoqish", "Activate work mode", "Включить режим")
+            list.append((title, sub, { ModesStore.shared.activate(m) }))
         }
+        return list
     }
 
     // Fayllar — Spotlight orqali
