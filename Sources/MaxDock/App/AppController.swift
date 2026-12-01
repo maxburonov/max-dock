@@ -1,0 +1,186 @@
+import SwiftUI
+import AppKit
+import ServiceManagement
+
+@main
+enum MaxDockMain {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let services = ServiceProvider()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.servicesProvider = services
+        NSUpdateDynamicServices()
+        AppController.shared.launch()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        SettingsWindow.show()
+        return true
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        ConverterWindow.show(files: urls.filter(\.isFileURL))
+    }
+}
+
+/// Barcha modullarni yoqish/o'chirish va tugmalarni ro'yxatdan o'tkazish shu yerda
+@MainActor
+final class AppController: NSObject, NSPopoverDelegate {
+    static let shared = AppController()
+
+    let updater = AutoUpdater()
+    private var statusItem: NSStatusItem?
+    private let popover = NSPopover()
+    private var permTimer: Timer?
+    private var lastAX = false
+
+    func launch() {
+        setupStatusItem()
+        AudioModel.shared.statusChanged = { [weak self] in self?.updateStatusIcon() }
+        AwakeModel.shared.statusChanged = { [weak self] in self?.updateStatusIcon() }
+        AppKeysStore.shared.onChange = { AppKeysStore.shared.register() }
+        applyAll()
+        updater.startBackground()
+
+        // Ruxsat berilgach — kuzatuvchilarni qayta ishga tushiramiz
+        lastAX = Perms.accessibility
+        let t = Timer(timeInterval: 3, repeats: true) { _ in
+            Task { @MainActor in AppController.shared.checkPermissions() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        permTimer = t
+
+        if !UserDefaults.standard.bool(forKey: "onboarded") {
+            UserDefaults.standard.set(true, forKey: "onboarded")
+            SettingsWindow.show(.general)
+        }
+    }
+
+    private func checkPermissions() {
+        let ax = Perms.accessibility
+        if ax != lastAX {
+            lastAX = ax
+            applyAll()
+        }
+    }
+
+    func applyAll() {
+        applyHotkeys()
+        // Bufer
+        Module.clipboard.isOn ? ClipboardStore.shared.start() : ClipboardStore.shared.stop()
+        // Shablonlar (Accessibility kerak)
+        Module.snippets.isOn && Perms.accessibility ? SnippetStore.shared.start() : SnippetStore.shared.stop()
+        // Oyna sudrab joylash
+        Module.snap.isOn && Perms.accessibility ? SnapController.shared.startDrag() : SnapController.shared.stopDrag()
+        // Dock ko'rinishlari
+        Module.dockPreview.isOn && Perms.accessibility ? DockPreviewController.shared.start() : DockPreviewController.shared.stop()
+        // Audio
+        if Module.audio.isOn || Module.modes.isOn { AudioModel.shared.start() }
+        // Yuklanmalar
+        Module.downloads.isOn ? DownloadsSorter.shared.start() : DownloadsSorter.shared.stop()
+        if Module.launcher.isOn { AppIndex.shared.refreshIfNeeded() }
+        updateStatusIcon()
+    }
+
+    func applyHotkeys() {
+        let hc = HotkeyCenter.shared
+        for hk in HK.allCases {
+            hc.unregister("hk.\(hk.rawValue)")
+            guard hk.module.isOn, let key = hk.key else { continue }
+            let ok = hc.register("hk.\(hk.rawValue)", key) { AppController.perform(hk) }
+            if !ok { NSLog("Max Dock: \(key.display) band — \(hk.rawValue)") }
+        }
+        AppKeysStore.shared.register()
+    }
+
+    static func perform(_ hk: HK) {
+        switch hk {
+        case .launcher: LauncherController.shared.toggle()
+        case .clipCopy: ClipboardStore.shared.copyAndRemember()
+        case .clipHistory: ClipboardPanelController.shared.toggle()
+        case .clipPlain: ClipboardStore.shared.pasteLatestPlain()
+        case .ocr: OCR.capture()
+        case .translate: TranslateController.shared.translateSelection()
+        case .color: ColorPick.pick()
+        case .mic: AudioModel.shared.toggleMic()
+        case .convert: ConverterWindow.show(files: [])
+        case .snapLeft: SnapController.shared.apply(.left)
+        case .snapRight: SnapController.shared.apply(.right)
+        case .snapTop: SnapController.shared.apply(.top)
+        case .snapBottom: SnapController.shared.apply(.bottom)
+        case .snapMax: SnapController.shared.apply(.max)
+        case .snapCenter: SnapController.shared.apply(.center)
+        case .snapTL: SnapController.shared.apply(.tl)
+        case .snapTR: SnapController.shared.apply(.tr)
+        case .snapBL: SnapController.shared.apply(.bl)
+        case .snapBR: SnapController.shared.apply(.br)
+        case .snapThirdL: SnapController.shared.apply(.thirdL)
+        case .snapThirdC: SnapController.shared.apply(.thirdC)
+        case .snapThirdR: SnapController.shared.apply(.thirdR)
+        case .snapRestore: SnapController.shared.restore()
+        case .altTab: AltTabController.shared.step(1)
+        case .altTabBack: AltTabController.shared.step(-1)
+        }
+    }
+
+    // MARK: Menyu paneli
+
+    private func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let b = item.button {
+            b.target = self
+            b.action = #selector(togglePopover(_:))
+            b.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+        statusItem = item
+        popover.behavior = .transient
+        popover.animates = true
+        popover.appearance = NSAppearance(named: .darkAqua)
+        popover.delegate = self
+        let hc = NSHostingController(rootView: MenuBarView(close: { [weak self] in self?.popover.performClose(nil) })
+            .environment(\.colorScheme, .dark))
+        hc.sizingOptions = .preferredContentSize
+        popover.contentViewController = hc
+        updateStatusIcon()
+    }
+
+    func updateStatusIcon() {
+        guard let b = statusItem?.button else { return }
+        let muted = AudioModel.shared.micMuted && Module.audio.isOn
+        let name = muted ? "mic.slash.fill" : (AwakeModel.shared.on ? "cup.and.saucer.fill" : "dock.rectangle")
+        let img = NSImage(systemSymbolName: name, accessibilityDescription: "Max Dock")
+        img?.isTemplate = !muted
+        b.image = img
+        b.contentTintColor = muted ? .systemRed : nil
+    }
+
+    @objc private func togglePopover(_ sender: NSStatusBarButton) {
+        if popover.isShown { popover.performClose(nil); return }
+        AudioModel.shared.refresh()
+        popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    // MARK: Ishga tushganda ochilish
+
+    static var launchAtLogin: Bool {
+        get { SMAppService.mainApp.status == .enabled }
+        set {
+            do {
+                if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                NSLog("Max Dock login item: \(error.localizedDescription)")
+            }
+        }
+    }
+}

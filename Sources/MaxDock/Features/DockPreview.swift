@@ -1,0 +1,211 @@
+import SwiftUI
+import AppKit
+
+// MARK: - Dock belgisiga sichqoncha olib borilganda oynalar ko'rinishi
+
+@MainActor
+final class DockPreviewModel: ObservableObject {
+    @Published var appName = ""
+    @Published var appURL: URL?
+    @Published var windows: [WinInfo] = []
+    @Published var hovered: CGWindowID?
+}
+
+@MainActor
+final class DockPreviewController {
+    static let shared = DockPreviewController()
+    let model = DockPreviewModel()
+    private var panel: FloatingPanel?
+    private var moveMon: Any?
+    private var clickMon: Any?
+    private var lastCheck = Date.distantPast
+    private var currentPID: pid_t?
+    private var hoverWork: DispatchWorkItem?
+    private var hideWork: DispatchWorkItem?
+    private var iconFrame: CGRect = .zero   // AppKit koordinatalarida
+    private var rootSet = false
+    @AppStorageCompat("dock.delay") var delay: Double = 0.35
+
+    func start() {
+        guard moveMon == nil else { return }
+        moveMon = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { _ in
+            Task { @MainActor in DockPreviewController.shared.mouseMoved() }
+        }
+        clickMon = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { _ in
+            Task { @MainActor in DockPreviewController.shared.clicked() }
+        }
+    }
+
+    func stop() {
+        if let m = moveMon { NSEvent.removeMonitor(m) }
+        if let m = clickMon { NSEvent.removeMonitor(m) }
+        moveMon = nil
+        clickMon = nil
+        hide()
+    }
+
+    private func clicked() {
+        // Panel ichidagi bosish global monitor'ga kelmaydi — demak tashqarida bosildi
+        hoverWork?.cancel()
+        hide()
+    }
+
+    private func nearDock(_ m: CGPoint, _ s: NSScreen) -> Bool {
+        let f = s.frame, v = s.visibleFrame
+        let bottom = v.minY - f.minY, left = v.minX - f.minX, right = f.maxX - v.maxX
+        let reach: CGFloat = 150
+        return m.y - f.minY < max(bottom, 4) + reach && bottom >= left && bottom >= right
+            || m.x - f.minX < max(left, 4) + reach && left > bottom
+            || f.maxX - m.x < max(right, 4) + reach && right > bottom
+            || (bottom < 5 && left < 5 && right < 5 && (m.y - f.minY < 120)) // Dock yashiringan
+    }
+
+    private func mouseMoved() {
+        guard Date().timeIntervalSince(lastCheck) > 0.07 else { return }
+        lastCheck = Date()
+        let m = NSEvent.mouseLocation
+        if let p = panel, p.isVisible, NSMouseInRect(m, p.frame.insetBy(dx: -8, dy: -8), false) {
+            hideWork?.cancel()
+            return
+        }
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(m, $0.frame, false) }), nearDock(m, screen),
+              Perms.accessibility else {
+            scheduleHide()
+            return
+        }
+        guard let item = dockItem(at: ScreenGeo.flipPoint(m)) else {
+            // Belgi va panel orasidagi bo'shliq — darhol yashirmaymiz
+            if !NSMouseInRect(m, iconFrame.insetBy(dx: -20, dy: -40), false) { scheduleHide() }
+            return
+        }
+        hideWork?.cancel()
+        if item.pid == currentPID, panel?.isVisible == true { return }
+        hoverWork?.cancel()
+        let w = DispatchWorkItem { Task { @MainActor in DockPreviewController.shared.show(item) } }
+        hoverWork = w
+        let wait = panel?.isVisible == true ? 0.05 : delay
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: w)
+    }
+
+    struct DockItem {
+        let pid: pid_t
+        let name: String
+        let url: URL?
+        let frame: CGRect   // AppKit
+    }
+
+    private func dockItem(at p: CGPoint) -> DockItem? {
+        guard let el = AX.element(at: p) else { return nil }
+        guard let sub: String = AX.attr(el, kAXSubroleAttribute), sub == "AXApplicationDockItem" else { return nil }
+        let url: URL? = AX.attr(el, kAXURLAttribute)
+        let title: String = AX.attr(el, kAXTitleAttribute) ?? ""
+        let running = NSWorkspace.shared.runningApplications.first { app in
+            if let url, let b = app.bundleURL { return b.standardizedFileURL.path == url.standardizedFileURL.path }
+            return app.localizedName == title
+        }
+        guard let app = running, let frame = AX.frame(el) else { return nil }
+        return DockItem(pid: app.processIdentifier, name: app.localizedName ?? title, url: app.bundleURL,
+                        frame: ScreenGeo.flip(frame))
+    }
+
+    private func show(_ item: DockItem) {
+        let wins = WindowList.current(pid: item.pid)
+        guard !wins.isEmpty else { hide(); return }
+        currentPID = item.pid
+        iconFrame = item.frame
+        model.appName = item.name
+        model.appURL = item.url
+        model.windows = wins
+        Thumbnails.shared.load(wins, maxSide: 420)
+        let p = panel ?? FloatingPanel(key: true)
+        panel = p
+        if !rootSet {
+            p.setRoot(DockPreviewView(model: model, thumbs: Thumbnails.shared))
+            rootSet = true
+        }
+        p.fit()
+        position(p, near: item.frame)
+        if !p.isVisible {
+            p.alphaValue = 0
+            p.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { c in
+                c.duration = 0.14
+                p.animator().alphaValue = 1
+            }
+        }
+    }
+
+    private func position(_ p: NSPanel, near icon: CGRect) {
+        let size = p.frame.size
+        let screen = NSScreen.screens.first(where: { $0.frame.intersects(icon) }) ?? ScreenGeo.mouseScreen
+        let f = screen.frame
+        var o: NSPoint
+        if icon.minX - f.minX < 10 && icon.height > icon.width * 0.6 && icon.maxY < f.maxY - 10 && icon.minY > f.minY + 10 && icon.minX < f.minX + 140 {
+            o = NSPoint(x: icon.maxX + 8, y: icon.midY - size.height / 2)            // Dock chapda
+        } else if f.maxX - icon.maxX < 10 {
+            o = NSPoint(x: icon.minX - size.width - 8, y: icon.midY - size.height / 2) // Dock o'ngda
+        } else {
+            o = NSPoint(x: icon.midX - size.width / 2, y: icon.maxY + 8)             // Dock pastda
+        }
+        o.x = min(max(o.x, f.minX + 8), f.maxX - size.width - 8)
+        o.y = min(max(o.y, f.minY + 8), f.maxY - size.height - 30)
+        p.setFrameOrigin(o)
+    }
+
+    private func scheduleHide() {
+        guard panel?.isVisible == true, hideWork == nil || hideWork?.isCancelled == true else { return }
+        hoverWork?.cancel()
+        let w = DispatchWorkItem { Task { @MainActor in DockPreviewController.shared.hide() } }
+        hideWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: w)
+    }
+
+    func hide() {
+        hideWork?.cancel()
+        hideWork = nil
+        currentPID = nil
+        panel?.orderOut(nil)
+    }
+
+    func pick(_ w: WinInfo) {
+        hide()
+        WindowList.focus(w)
+    }
+
+    func close(_ w: WinInfo) {
+        WindowList.close(w)
+        model.windows.removeAll { $0.id == w.id }
+        if model.windows.isEmpty { hide() } else if let p = panel { p.fit(); position(p, near: iconFrame) }
+    }
+}
+
+struct DockPreviewView: View {
+    @ObservedObject var model: DockPreviewModel
+    @ObservedObject var thumbs: Thumbnails
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                if let u = model.appURL { Image(nsImage: IconCache.icon(u.path)).resizable().frame(width: 22, height: 22) }
+                Text(model.appName).font(.system(size: 14, weight: .bold))
+                Text(T("\(model.windows.count) ta oyna", "\(model.windows.count) windows", "окон: \(model.windows.count)"))
+                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
+            }
+            HStack(spacing: 10) {
+                ForEach(model.windows.prefix(6)) { w in
+                    ZStack(alignment: .topTrailing) {
+                        WindowCard(win: w, image: thumbs.image(w.id), selected: model.hovered == w.id, accent: Theme.sky, width: 210)
+                            .onHover { h in model.hovered = h ? w.id : (model.hovered == w.id ? nil : model.hovered) }
+                            .onTapGesture { DockPreviewController.shared.pick(w) }
+                        Button { DockPreviewController.shared.close(w) } label: {
+                            Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
+                                .frame(width: 20, height: 20).background(Circle().fill(Color.black.opacity(0.7)))
+                        }.buttonStyle(.plain).padding(4)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .glass(16)
+    }
+}
