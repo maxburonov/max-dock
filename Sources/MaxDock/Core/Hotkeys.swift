@@ -79,7 +79,7 @@ struct Hotkey: Equatable, Codable, Hashable {
 // MARK: - Ilova bo'ylab tugmalar ro'yxati (standart qiymatlar bilan)
 
 enum HK: String, CaseIterable, Identifiable {
-    case launcher, clipCopy, clipHistory, clipPlain, ocr, translate, color, mic, convert
+    case launcher, clipCopy, clipHistory, clipPlain, ocr, translate, mic, convert
     case snapLeft, snapRight, snapTop, snapBottom, snapMax, snapCenter
     case snapTL, snapTR, snapBL, snapBR, snapThirdL, snapThirdC, snapThirdR, snapRestore
     case altTab, altTabBack
@@ -95,7 +95,6 @@ enum HK: String, CaseIterable, Identifiable {
         case .clipPlain: return Hotkey(kVK_ANSI_V, c | o | s)
         case .ocr: return Hotkey(kVK_ANSI_2, c | s)
         case .translate: return Hotkey(kVK_ANSI_T, k | o)
-        case .color: return Hotkey(kVK_ANSI_X, c | s)
         case .mic: return Hotkey(kVK_ANSI_M, c | s)
         case .convert: return Hotkey(kVK_ANSI_K, c | s)
         case .snapLeft: return Hotkey(kVK_LeftArrow, k | o)
@@ -125,7 +124,6 @@ enum HK: String, CaseIterable, Identifiable {
         case .clipPlain: return T("Oxirgisini formatsiz joylash", "Paste last as plain text", "Вставить последнее без формата")
         case .ocr: return T("Ekrandan matn olish", "Capture text from screen", "Текст с экрана")
         case .translate: return T("Belgilangan matnni tarjima qilish", "Translate selection", "Перевести выделенное")
-        case .color: return T("Ekrandan rang olish", "Pick color from screen", "Взять цвет с экрана")
         case .mic: return T("Mikrofonni o'chirish / yoqish", "Mute / unmute microphone", "Выкл/вкл микрофон")
         case .convert: return T("Konvertorni ochish", "Open converter", "Открыть конвертер")
         case .snapLeft: return T("Chap yarim", "Left half", "Левая половина")
@@ -153,7 +151,6 @@ enum HK: String, CaseIterable, Identifiable {
         case .clipCopy, .clipHistory, .clipPlain: return .clipboard
         case .ocr: return .ocr
         case .translate: return .translate
-        case .color: return .color
         case .mic: return .audio
         case .convert: return .converter
         case .altTab, .altTabBack: return .altTab

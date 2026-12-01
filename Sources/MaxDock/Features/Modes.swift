@@ -91,7 +91,7 @@ struct ModesSettings: View {
                         Image(systemName: m.icon).foregroundStyle(Theme.rose).frame(width: 22)
                         TextField(T("Nomi", "Name", "Название"), text: $m.name).textFieldStyle(.plain).font(.system(size: 14, weight: .semibold))
                         Spacer()
-                        Button(T("Yoqish", "Activate", "Включить")) { store.activate(m) }.buttonStyle(AccentButtonStyle(color: Theme.rose))
+                        Button(T("Yoqish", "Activate", "Включить")) { store.activate(m) }.buttonStyle(AccentButtonStyle())
                         Button { editing = editing == m.id ? nil : m.id } label: {
                             Image(systemName: editing == m.id ? "chevron.up" : "slider.horizontal.3")
                         }.buttonStyle(GhostButtonStyle())

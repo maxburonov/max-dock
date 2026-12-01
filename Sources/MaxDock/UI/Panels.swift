@@ -96,9 +96,7 @@ struct ToastView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            RoundedRectangle(cornerRadius: 9, style: .continuous).fill(color)
-                .frame(width: 34, height: 34)
-                .overlay(Image(systemName: icon).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.onAccent))
+            Badge(icon: icon, color: color, size: 34)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(2)
                 if let subtitle, !subtitle.isEmpty {
@@ -114,9 +112,9 @@ struct ToastView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(12)
-        .frame(width: 360)
-        .glass(14)
+        .padding(14)
+        .frame(width: 370)
+        .glass(22)
         .onTapGesture { if actions.isEmpty { dismiss() } }
     }
 }

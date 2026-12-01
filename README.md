@@ -1,6 +1,6 @@
 # Max Dock
 
-Apple Silicon Mac uchun bitta yengil menyu-panel ilovasida 14 ta qulaylik:
+Apple Silicon Mac uchun bitta yengil menyu-panel ilovasida 13 ta qulaylik:
 
 | Funksiya | Tugma |
 |---|---|
@@ -19,7 +19,6 @@ Apple Silicon Mac uchun bitta yengil menyu-panel ilovasida 14 ta qulaylik:
 | Ish rejimlari (Studio …) | menyu paneli |
 | Konvertor | ⌘⇧K · Finder → Xizmatlar |
 | Yuklanmalarni tartiblash | avtomatik |
-| Rang olish | ⌘⇧X |
 
 Barcha tugmalarni sozlamalarda o'zgartirish mumkin. Til: o'zbek, ingliz, rus.
 

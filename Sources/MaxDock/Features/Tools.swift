@@ -61,49 +61,6 @@ enum OCR {
     }
 }
 
-// MARK: - Rang olish
-
-@MainActor
-final class ColorPick: ObservableObject {
-    static let shared = ColorPick()
-    @Published var recent: [String] = UserDefaults.standard.stringArray(forKey: "color.recent") ?? []
-    @AppStorageCompat("color.format") var format: String = "hex"
-
-    static func pick() { shared.pick() }
-
-    func pick() {
-        NSColorSampler().show { color in
-            guard let color else { return }
-            Task { @MainActor in ColorPick.shared.got(color) }
-        }
-    }
-
-    private func got(_ c: NSColor) {
-        let hex = c.hexString
-        let out = text(for: c)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(out, forType: .string)
-        recent.removeAll { $0 == hex }
-        recent.insert(hex, at: 0)
-        recent = Array(recent.prefix(8))
-        UserDefaults.standard.set(recent, forKey: "color.recent")
-        Toast.show(T("\(out) nusxalandi", "\(out) copied", "\(out) скопирован"), nil, icon: "eyedropper",
-                   color: Color(nsColor: c), seconds: 1.8)
-    }
-
-    func text(for c: NSColor) -> String {
-        guard format == "rgb", let s = c.usingColorSpace(.sRGB) else { return c.hexString }
-        return "rgb(\(Int(s.redComponent * 255)), \(Int(s.greenComponent * 255)), \(Int(s.blueComponent * 255)))"
-    }
-
-    func copy(_ hex: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(hex, forType: .string)
-        Toast.show(T("\(hex) nusxalandi", "\(hex) copied", "\(hex) скопирован"), nil, icon: "eyedropper",
-                   color: Color(nsColor: NSColor(hex: UInt32(hex.dropFirst(), radix: 16) ?? 0)), seconds: 1.4)
-    }
-}
-
 // MARK: - Tarjima
 
 @MainActor
@@ -264,15 +221,15 @@ struct TranslateView: View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(model.result, forType: .string)
                     close()
-                }.buttonStyle(AccentButtonStyle(color: Theme.lightBlue))
+                }.buttonStyle(AccentButtonStyle())
                 Button(T("O'rniga qo'yish", "Replace", "Заменить")) { TranslateController.shared.replace() }
                     .buttonStyle(GhostButtonStyle())
                 Spacer()
                 Kbd(text: "⎋")
             }
         }
-        .padding(14)
-        .frame(width: 420)
-        .glass(16)
+        .padding(16)
+        .frame(width: 430)
+        .glass(26)
     }
 }

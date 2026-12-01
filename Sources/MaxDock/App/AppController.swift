@@ -123,7 +123,6 @@ final class AppController: NSObject, NSPopoverDelegate {
         case .clipPlain: ClipboardStore.shared.pasteLatestPlain()
         case .ocr: OCR.capture()
         case .translate: TranslateController.shared.translateSelection()
-        case .color: ColorPick.pick()
         case .mic: AudioModel.shared.toggleMic()
         case .convert: ConverterWindow.show(files: [])
         case .snapLeft: SnapController.shared.apply(.left)

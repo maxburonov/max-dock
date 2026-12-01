@@ -265,7 +265,7 @@ struct DownloadsSettings: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(SortCategory.allCases) { c in
                 HStack(spacing: 10) {
-                    RoundedRectangle(cornerRadius: 5).fill(c.color).frame(width: 26, height: 22)
+                    Badge(icon: "folder.fill", color: c.color, size: 26)
                     Text(s.name(c)).font(.system(size: 13))
                     Spacer()
                     Text(c.exts.sorted().prefix(5).joined(separator: " ")).font(.system(size: 11.5)).foregroundStyle(Theme.muted)
@@ -306,7 +306,7 @@ struct DownloadsSettings: View {
                 .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
             HStack {
                 Button(T("Hozir tartiblash", "Sort now", "Разложить сейчас")) { s.sort(manual: true) }
-                    .buttonStyle(AccentButtonStyle(color: Theme.lime))
+                    .buttonStyle(AccentButtonStyle())
                 Button(T("↶ Oxirgisini qaytarish", "↶ Undo last", "↶ Отменить")) { s.undo(nil) }
                     .buttonStyle(GhostButtonStyle()).disabled(s.lastBatch.isEmpty)
             }.padding(.top, 4)

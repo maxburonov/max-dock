@@ -6,28 +6,31 @@ import AppKit
 enum Theme {
     static func c(_ hex: UInt32) -> Color { Color(nsColor: NSColor(hex: hex)) }
 
-    static let brand = c(0x2DD4BF)        // firuza — Max Dock
-    static let sky = c(0x38BDF8)          // Dock ko'rinishlari
-    static let amber = c(0xF5B83D)        // Bufer tarixi
-    static let blue = c(0x5B9BFF)         // Alt-Tab
-    static let green = c(0x34D399)        // Oyna joylash
-    static let orange = c(0xFB923C)       // OCR
-    static let coral = c(0xFF6B6B)        // Audio
-    static let cyan = c(0x22D3EE)         // Shablonlar, konvertor
-    static let yellow = c(0xFACC15)       // Uyg'oq rejim
-    static let pink = c(0xF472B6)         // Rang olish
-    static let lime = c(0xA3E635)         // Yuklanmalar
+    // macOS 26 uslubidagi tekis ranglar
+    static let brand = c(0x14B8A6)        // firuza — Max Dock
+    static let sky = c(0x0EA5E9)          // Dock ko'rinishlari
+    static let amber = c(0xF59E0B)        // Bufer tarixi
+    static let blue = c(0x3B82F6)         // Alt-Tab
+    static let green = c(0x22C55E)        // Oyna joylash
+    static let orange = c(0xF97316)       // OCR
+    static let coral = c(0xF43F5E)        // Audio
+    static let cyan = c(0x06B6D4)         // Shablonlar, konvertor
+    static let yellow = c(0xEAB308)       // Uyg'oq rejim
+    static let lime = c(0x84CC16)         // Yuklanmalar
     static let rose = c(0xFB7185)         // Ish rejimlari
-    static let sand = c(0xE7C9A0)         // Ilova tugmalari
-    static let lightBlue = c(0x93C5FD)    // Tarjima
+    static let sand = c(0xB7894F)         // Ilova tugmalari
+    static let lightBlue = c(0x60A5FA)    // Tarjima
+    static let toggle = c(0x30D158)       // macOS yashil tugma
 
-    static let panel = c(0x1E1F23)
-    static let card = Color.white.opacity(0.06)
-    static let stroke = Color.white.opacity(0.10)
-    static let muted = Color.white.opacity(0.55)
+    static let panel = c(0x1C1E24)
+    static let card = Color.white.opacity(0.07)
+    static let stroke = Color.white.opacity(0.12)
+    static let muted = Color.white.opacity(0.6)
 
-    /// Rang ustidagi matn uchun to'q rang
-    static let onAccent = c(0x0B1A1A)
+    /// Rangli fon ustidagi matn
+    static let onAccent = Color.white
+    /// Oq (asosiy) tugma ustidagi matn
+    static let ink = c(0x111111)
 }
 
 extension Module {
@@ -47,7 +50,6 @@ extension Module {
         case .modes: return Theme.rose
         case .converter: return Theme.cyan
         case .downloads: return Theme.lime
-        case .color: return Theme.pink
         }
     }
 
@@ -67,7 +69,6 @@ extension Module {
         case .modes: return "slider.horizontal.3"
         case .converter: return "arrow.triangle.2.circlepath"
         case .downloads: return "arrow.down.doc"
-        case .color: return "eyedropper"
         }
     }
 
@@ -87,7 +88,6 @@ extension Module {
         case .modes: return T("Ish rejimlari", "Work modes", "Рабочие режимы")
         case .converter: return T("Konvertor", "Converter", "Конвертер")
         case .downloads: return T("Yuklanmalar", "Downloads", "Загрузки")
-        case .color: return T("Rang olish", "Color picker", "Пипетка")
         }
     }
 
@@ -117,12 +117,11 @@ extension Module {
                                   "Конвертация аудио, видео и картинок")
         case .downloads: return T("Yangi fayllar o'z papkasiga ko'chadi", "New files go to their folders",
                                   "Новые файлы раскладываются по папкам")
-        case .color: return T("Ekrandagi istalgan rang — HEX", "Any color on screen as HEX", "Любой цвет экрана в HEX")
         }
     }
 }
 
-// MARK: - Shisha fon
+// MARK: - Shisha fon (Liquid Glass)
 
 struct VisualEffect: NSViewRepresentable {
     var material: NSVisualEffectView.Material = .hudWindow
@@ -139,42 +138,64 @@ struct VisualEffect: NSViewRepresentable {
     func updateNSView(_ v: NSVisualEffectView, context: Context) { v.material = material }
 }
 
-struct Glass: ViewModifier {
-    var radius: CGFloat = 18
+/// Shisha qatlam: xira fon + yengil oq yorug'lik + nozik yorug' qirra
+struct GlassBackground: View {
+    var radius: CGFloat = 28
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        ZStack {
+            VisualEffect(material: .hudWindow)
+            LinearGradient(colors: [Color(white: 0.16).opacity(0.55), Color(white: 0.08).opacity(0.62)],
+                           startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Color.white.opacity(0.10), Color.white.opacity(0.02)], startPoint: .top, endPoint: .bottom)
+        }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.38), Color.white.opacity(0.10), Color.white.opacity(0.16)],
+                                                   startPoint: .top, endPoint: .bottom), lineWidth: 0.8))
+    }
+}
+
+struct MaxGlass: ViewModifier {
+    var radius: CGFloat = 28
     func body(content: Content) -> some View {
         content
-            .background(
-                ZStack {
-                    VisualEffect()
-                    Theme.panel.opacity(0.72)
-                }
-            )
+            .background(GlassBackground(radius: radius))
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Theme.stroke, lineWidth: 1))
     }
 }
 
 extension View {
-    func glass(_ radius: CGFloat = 18) -> some View { modifier(Glass(radius: radius)) }
+    func glass(_ radius: CGFloat = 28) -> some View { modifier(MaxGlass(radius: radius)) }
 
-    func card(_ pad: CGFloat = 12) -> some View {
+    func card(_ pad: CGFloat = 12, radius: CGFloat = 20) -> some View {
         padding(pad)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
     }
 }
 
 // MARK: - Kichik komponentlar
 
+/// macOS Sozlamalaridagidek: tekis rang + oq belgi
 struct ModuleBadge: View {
     let module: Module
     var size: CGFloat = 24
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-            .fill(module.color)
+        Badge(icon: module.icon, color: module.color, size: size)
+    }
+}
+
+struct Badge: View {
+    let icon: String
+    let color: Color
+    var size: CGFloat = 24
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+            .fill(color)
             .frame(width: size, height: size)
-            .overlay(Image(systemName: module.icon)
-                .font(.system(size: size * 0.5, weight: .semibold))
-                .foregroundStyle(Theme.onAccent))
+            .overlay(Image(systemName: icon)
+                .font(.system(size: size * 0.52, weight: .semibold))
+                .foregroundStyle(.white))
     }
 }
 
@@ -183,21 +204,23 @@ struct Kbd: View {
     var body: some View {
         Text(text)
             .font(.system(size: 11, weight: .medium, design: .monospaced))
-            .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.08)))
-            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white.opacity(0.12)))
-            .foregroundStyle(.white.opacity(0.8))
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.12)))
+            .foregroundStyle(.white.opacity(0.85))
     }
 }
 
+/// Asosiy tugma: oq kapsula (macOS 26). Rang berilsa — o'sha rangda, oq matn.
 struct AccentButtonStyle: ButtonStyle {
-    var color: Color = Theme.brand
+    var color: Color? = nil
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .semibold))
-            .padding(.horizontal, 16).padding(.vertical, 7)
-            .background(Capsule().fill(color.opacity(configuration.isPressed ? 0.75 : 1)))
-            .foregroundStyle(Theme.onAccent)
+            .lineLimit(1)
+            .padding(.horizontal, 18).padding(.vertical, 8)
+            .background(Capsule().fill(color ?? Color.white).opacity(configuration.isPressed ? 0.75 : 1))
+            .foregroundStyle(color == nil ? Theme.ink : Color.white)
+            .fixedSize()
     }
 }
 
@@ -205,24 +228,38 @@ struct GhostButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 12.5, weight: .medium))
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .background(Capsule().fill(Color.white.opacity(configuration.isPressed ? 0.14 : 0.08)))
-            .foregroundStyle(.white.opacity(0.9))
+            .lineLimit(1)
+            .padding(.horizontal, 14).padding(.vertical, 7)
+            .background(Capsule().fill(Color.white.opacity(configuration.isPressed ? 0.18 : 0.10)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
+            .foregroundStyle(.white.opacity(0.92))
+            .fixedSize()
+    }
+}
+
+/// Saralash tugmasi (Hammasi / Matn / ...)
+struct Chip: View {
+    let title: String
+    let on: Bool
+    var body: some View {
+        Text(title)
+            .font(.system(size: 12, weight: on ? .semibold : .medium))
+            .lineLimit(1)
+            .padding(.horizontal, 13).padding(.vertical, 6)
+            .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.10)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(on ? 0 : 0.16), lineWidth: 0.5))
+            .foregroundStyle(on ? Theme.ink : .white.opacity(0.9))
     }
 }
 
 struct Tile<Content: View>: View {
-    var accent: Color? = nil
+    var tint: Color? = nil
     @ViewBuilder var content: () -> Content
     var body: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
-            .overlay(alignment: .leading) {
-                if let accent {
-                    RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 3).padding(.vertical, 8)
-                }
-            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill((tint ?? Color.white).opacity(tint == nil ? 0.07 : 0.20)))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
     }
 }

@@ -308,7 +308,7 @@ struct UpdateCard: View {
             Toggle(T("Topilsa — o'zi o'rnatsin", "Install updates automatically", "Устанавливать автоматически"),
                    isOn: $updater.autoInstall).toggleStyle(.switch).disabled(!updater.autoCheck)
         }
-        .card(14)
+        .card(16)
     }
 
     var title: String {

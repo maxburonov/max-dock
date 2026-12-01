@@ -1,72 +1,117 @@
 import SwiftUI
 import AppKit
 
-// MARK: - Menyu paneli (popover)
+// MARK: - Menyu paneli (popover) — Liquid Glass
 
 struct MenuBarView: View {
     let close: () -> Void
     @ObservedObject var audio = AudioModel.shared
     @ObservedObject var awake = AwakeModel.shared
     @ObservedObject var modes = ModesStore.shared
-    @ObservedObject var colors = ColorPick.shared
     @ObservedObject var clip = ClipboardStore.shared
     @AppStorage("lang") var lang = Lang.systemDefault.rawValue
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            if Module.audio.isOn { audioCard }
-            if Module.awake.isOn { awakeRow }
+            if Module.audio.isOn || Module.awake.isOn { bigTiles }
+            if Module.audio.isOn { outputCard }
             if Module.modes.isOn && !modes.modes.isEmpty { modesRow }
-            if Module.color.isOn { colorRow }
             tiles
             footer
         }
-        .padding(14)
-        .frame(width: 380)
+        .padding(16)
+        .frame(width: 392)
         .id(lang)
     }
 
     var header: some View {
         HStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 28, height: 28)
-            Text("Max Dock").font(.system(size: 16, weight: .bold))
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 32, height: 32)
+            Text("Max Dock").font(.system(size: 17, weight: .bold))
             Spacer()
             Button { close(); SettingsWindow.show() } label: {
-                Image(systemName: "gearshape").font(.system(size: 14))
-            }.buttonStyle(.plain).foregroundStyle(Theme.muted).help(T("Sozlamalar", "Settings", "Настройки"))
+                Image(systemName: "gearshape").font(.system(size: 15, weight: .medium))
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(Color.white.opacity(0.10)))
+            }.buttonStyle(.plain).foregroundStyle(.white.opacity(0.85)).help(T("Sozlamalar", "Settings", "Настройки"))
         }
     }
 
-    var audioCard: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(T("AUDIO CHIQISHI", "OUTPUT", "ВЫХОД")).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.muted)
-                .padding(.bottom, 2)
-            ForEach(audio.outputs) { d in
-                Button { audio.setOutput(d) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: d.icon).frame(width: 18).foregroundStyle(d.id == audio.output ? Theme.coral : Theme.muted)
-                        Text(d.name).font(.system(size: 13)).lineLimit(1)
-                        Spacer()
-                        Text(AudioModel.rateText(CA.sampleRate(d.id))).font(.system(size: 11)).foregroundStyle(Theme.muted)
-                        if d.id == audio.output { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.coral) }
+    // Mikrofon va uyg'oq rejim — katta kartalar
+    var bigTiles: some View {
+        HStack(spacing: 10) {
+            if Module.audio.isOn {
+                Button { audio.toggleMic() } label: {
+                    Tile(tint: audio.micMuted ? Theme.coral : nil) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Badge(icon: audio.micMuted ? "mic.slash.fill" : "mic.fill", color: audio.micMuted ? Theme.coral : Theme.green, size: 32)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(audio.micMuted ? T("Mikrofon o'chiq", "Mic muted", "Микрофон выкл.") : T("Mikrofon yoniq", "Mic on", "Микрофон вкл."))
+                                    .font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                                Text(HK.mic.key?.display ?? "").font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+                            }
+                        }
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: 9).fill(d.id == audio.output ? Theme.coral.opacity(0.16) : .clear))
+                }.buttonStyle(.plain)
+            }
+            if Module.awake.isOn {
+                Button { awake.toggle() } label: {
+                    Tile(tint: awake.on ? Theme.yellow : nil) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Badge(icon: "cup.and.saucer.fill", color: awake.on ? Theme.yellow : Color.white.opacity(0.22), size: 32)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(T("Mac uxlamasin", "Keep awake", "Не спать")).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                                Text(awake.subtitle).font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(1)
+                            }
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button(T("Siz o'chirguncha", "Until turned off", "Пока не выключу")) { awake.start(until: nil) }
+                    ForEach([30, 60, 120, 300], id: \.self) { m in
+                        Button(m < 60 ? T("\(m) daqiqa", "\(m) minutes", "\(m) минут") : T("\(m / 60) soat", "\(m / 60) hours", "\(m / 60) ч")) {
+                            awake.start(minutes: m)
+                        }
+                    }
+                    if awake.on { Divider(); Button(T("O'chirish", "Turn off", "Выключить")) { awake.stop() } }
+                }
+            }
+        }
+    }
+
+    var outputCard: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(T("CHIQISH", "OUTPUT", "ВЫХОД")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                .padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 4)
+            ForEach(audio.outputs) { d in
+                let on = d.id == audio.output
+                Button { audio.setOutput(d) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: d.icon).font(.system(size: 14)).frame(width: 20).foregroundStyle(on ? .white : Theme.muted)
+                        Text(d.name).font(.system(size: 13.5, weight: on ? .semibold : .regular)).lineLimit(1)
+                        Spacer()
+                        Text(AudioModel.rateText(CA.sampleRate(d.id))).font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+                        if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.toggle) }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? Color.white.opacity(0.14) : .clear))
                     .contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
             HStack(spacing: 8) {
                 Menu {
                     ForEach(audio.inputs) { d in
-                        Button { audio.setInput(d) } label: {
-                            Text((d.id == audio.input ? "✓ " : "") + d.name)
-                        }
+                        Button((d.id == audio.input ? "✓ " : "") + d.name) { audio.setInput(d) }
                     }
                 } label: {
-                    Text(T("Kirish: ", "Input: ", "Вход: ") + (audio.inputs.first { $0.id == audio.input }?.name ?? "—"))
-                        .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
-                }.menuStyle(.borderlessButton).fixedSize()
+                    Label(audio.inputs.first { $0.id == audio.input }?.name ?? "—", systemImage: "mic")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Capsule().fill(Color.white.opacity(0.10)))
                 Spacer()
                 if audio.rates.count > 1 {
                     Menu {
@@ -74,99 +119,38 @@ struct MenuBarView: View {
                             Button((r == audio.rate ? "✓ " : "") + AudioModel.rateText(r)) { audio.setRate(r) }
                         }
                     } label: {
-                        Text("Sample rate: " + AudioModel.rateText(audio.rate)).font(.system(size: 11))
-                    }.menuStyle(.borderlessButton).fixedSize()
-                }
-            }.padding(.top, 4).padding(.horizontal, 4)
-            Divider().overlay(Theme.stroke).padding(.vertical, 4)
-            HStack(spacing: 10) {
-                Image(systemName: audio.micMuted ? "mic.slash.fill" : "mic.fill")
-                    .foregroundStyle(audio.micMuted ? Theme.coral : Theme.green).frame(width: 18)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(audio.micMuted ? T("Mikrofon o'chiq", "Mic muted", "Микрофон выключен") : T("Mikrofon yoniq", "Mic on", "Микрофон включён"))
-                        .font(.system(size: 13, weight: .semibold))
-                    Text(HK.mic.key?.display ?? "").font(.system(size: 11)).foregroundStyle(Theme.muted)
-                }
-                Spacer()
-                Toggle("", isOn: Binding(get: { !audio.micMuted }, set: { audio.setMic(muted: !$0) }))
-                    .toggleStyle(.switch).labelsHidden().tint(Theme.green)
-            }.padding(.horizontal, 6)
-        }
-        .card(10)
-    }
-
-    var awakeRow: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "cup.and.saucer.fill").foregroundStyle(awake.on ? Theme.yellow : Theme.muted).frame(width: 18)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(T("Mac uxlamasin", "Keep Mac awake", "Не давать Mac уснуть")).font(.system(size: 13, weight: .semibold))
-                Text(awake.subtitle).font(.system(size: 11)).foregroundStyle(Theme.muted)
-            }
-            Spacer()
-            Menu {
-                Button(T("Siz o'chirguncha", "Until turned off", "Пока не выключу")) { awake.start(until: nil) }
-                ForEach([30, 60, 120, 300], id: \.self) { m in
-                    Button(m < 60 ? T("\(m) daqiqa", "\(m) minutes", "\(m) минут") : T("\(m / 60) soat", "\(m / 60) hours", "\(m / 60) ч")) {
-                        awake.start(minutes: m)
+                        Text(AudioModel.rateText(audio.rate)).font(.system(size: 12, weight: .medium))
                     }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Capsule().fill(Color.white.opacity(0.10)))
                 }
-                if awake.on { Divider(); Button(T("O'chirish", "Turn off", "Выключить")) { awake.stop() } }
-            } label: { Image(systemName: "clock") }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            Toggle("", isOn: Binding(get: { awake.on }, set: { $0 ? awake.start(until: nil) : awake.stop() }))
-                .toggleStyle(.switch).labelsHidden().tint(Theme.green)
+            }.padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 2)
         }
-        .card(10)
+        .card(8)
     }
 
     var modesRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(T("ISH REJIMLARI", "WORK MODES", "РЕЖИМЫ")).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.muted)
-            HStack(spacing: 6) {
-                ForEach(modes.modes.prefix(4)) { m in
-                    let on = modes.active == m.id
-                    Button { on ? modes.deactivate() : modes.activate(m) } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: m.icon).font(.system(size: 11))
-                            Text(m.name).font(.system(size: 12, weight: on ? .semibold : .regular)).lineLimit(1)
-                        }
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(Capsule().fill(on ? Theme.rose : Color.white.opacity(0.08)))
-                        .foregroundStyle(on ? Theme.onAccent : .white.opacity(0.9))
-                    }.buttonStyle(.plain)
-                }
-            }
-        }
-        .card(10)
-    }
-
-    var colorRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: "eyedropper").foregroundStyle(Theme.pink)
-                Text(T("Rang olish", "Pick color", "Пипетка")).font(.system(size: 13, weight: .semibold))
-                Spacer()
-                Kbd(text: HK.color.key?.display ?? "")
-                Button(T("Olish", "Pick", "Взять")) { close(); ColorPick.pick() }.buttonStyle(GhostButtonStyle())
-            }
-            if !colors.recent.isEmpty {
-                HStack(spacing: 8) {
-                    ForEach(colors.recent.prefix(8), id: \.self) { hex in
-                        RoundedRectangle(cornerRadius: 7)
-                            .fill(Color(nsColor: NSColor(hex: UInt32(hex.dropFirst(), radix: 16) ?? 0)))
-                            .frame(width: 28, height: 28)
-                            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.white.opacity(0.2)))
-                            .onTapGesture { colors.copy(hex) }
-                            .help(hex)
+        HStack(spacing: 8) {
+            ForEach(modes.modes.prefix(4)) { m in
+                let on = modes.active == m.id
+                Button { on ? modes.deactivate() : modes.activate(m) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: m.icon).font(.system(size: 12))
+                        Text(m.name).font(.system(size: 12.5, weight: on ? .semibold : .medium)).lineLimit(1)
                     }
-                }
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.10)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(on ? 0 : 0.16), lineWidth: 0.5))
+                    .foregroundStyle(on ? Theme.ink : .white.opacity(0.92))
+                }.buttonStyle(.plain)
             }
+            Spacer(minLength: 0)
         }
-        .card(10)
     }
 
     var tiles: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             if Module.clipboard.isOn {
                 tile(.clipboard, T("\(clip.items.count) ta", "\(clip.items.count) items", "\(clip.items.count) шт."), HK.clipHistory) {
                     ClipboardPanelController.shared.show()
@@ -178,9 +162,11 @@ struct MenuBarView: View {
             if Module.downloads.isOn {
                 tile(.downloads, T("Hozir tartiblash", "Sort now", "Разложить"), nil) { DownloadsSorter.shared.sort(manual: true) }
             }
-            if Module.snippets.isOn { tile(.snippets, SnippetStore.shared.snippets.prefix(3).map(\.abbr).joined(separator: " · "), nil) {
-                SettingsWindow.show(.snippets)
-            } }
+            if Module.snippets.isOn {
+                tile(.snippets, SnippetStore.shared.snippets.prefix(3).map(\.abbr).joined(separator: " · "), nil) {
+                    SettingsWindow.show(.snippets)
+                }
+            }
         }
     }
 
@@ -189,17 +175,15 @@ struct MenuBarView: View {
             close()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { action() }
         } label: {
-            Tile(accent: m.color) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        Image(systemName: m.icon).font(.system(size: 11)).foregroundStyle(m.color)
-                        Text(m.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+            Tile {
+                VStack(alignment: .leading, spacing: 10) {
+                    ModuleBadge(module: m, size: 32)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(m.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                        Text([sub, hk?.key?.display].compactMap { $0 }.joined(separator: " · "))
+                            .font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(1)
                     }
-                    HStack(spacing: 4) {
-                        if let sub { Text(sub).font(.system(size: 10.5)).foregroundStyle(Theme.muted).lineLimit(1) }
-                        if let k = hk?.key { Kbd(text: k.display) }
-                    }
-                }.padding(.leading, 4)
+                }
             }
         }.buttonStyle(.plain)
     }
@@ -214,6 +198,6 @@ struct MenuBarView: View {
             Spacer()
             Button(T("Chiqish", "Quit", "Выход")) { NSApp.terminate(nil) }
                 .buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(Theme.muted)
-        }.padding(.horizontal, 4)
+        }.padding(.horizontal, 6)
     }
 }

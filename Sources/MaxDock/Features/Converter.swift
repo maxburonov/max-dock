@@ -12,14 +12,14 @@ enum ConvFormat: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .mp3: return "🎵 MP3 320"
-        case .wav24: return "🎵 WAV 24-bit"
-        case .flac: return "🎵 FLAC"
-        case .m4a: return "🎵 M4A (AAC)"
-        case .mp4: return "🎬 MP4 (H.264)"
-        case .jpg3000: return "🖼 JPG 3000×3000"
-        case .png: return "🖼 PNG"
-        case .webp: return "🖼 WebP"
+        case .mp3: return "MP3 320"
+        case .wav24: return "WAV 24-bit"
+        case .flac: return "FLAC"
+        case .m4a: return "M4A (AAC)"
+        case .mp4: return "MP4 (H.264)"
+        case .jpg3000: return "JPG 3000×3000"
+        case .png: return "PNG"
+        case .webp: return "WebP"
         }
     }
 
@@ -357,7 +357,8 @@ enum ConverterWindow {
             w.isMovableByWindowBackground = true
             w.isReleasedWhenClosed = false
             w.appearance = NSAppearance(named: .darkAqua)
-            w.backgroundColor = NSColor(hex: 0x1E1F23)
+            w.isOpaque = false
+            w.backgroundColor = .clear
             w.contentView = NSHostingView(rootView: ConverterView(model: m).environment(\.colorScheme, .dark))
             w.center()
             window = w
@@ -382,7 +383,7 @@ struct ConverterView: View {
             .padding(.top, 14)
 
             VStack(spacing: 8) {
-                Image(systemName: "square.and.arrow.down.on.square").font(.system(size: 28)).foregroundStyle(Theme.cyan)
+                Badge(icon: "square.and.arrow.down", color: Theme.cyan, size: 40)
                 if model.pending.isEmpty {
                     Text(T("Fayllarni shu yerga tashlang", "Drop files here", "Перетащите файлы сюда")).font(.system(size: 14, weight: .semibold))
                     Text(T("yoki Finder'da o'ng tugma → Xizmatlar → Max Dock — Konvertatsiya",
@@ -398,8 +399,8 @@ struct ConverterView: View {
                 Button(T("Fayl tanlash…", "Choose files…", "Выбрать файлы…")) { choose() }.buttonStyle(GhostButtonStyle())
             }
             .frame(maxWidth: .infinity).frame(height: 150)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Theme.cyan.opacity(targeted ? 0.16 : 0.07)))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.cyan.opacity(0.7), style: StrokeStyle(lineWidth: 2, dash: [7, 5])))
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white.opacity(targeted ? 0.14 : 0.06)))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(targeted ? 0.6 : 0.25), style: StrokeStyle(lineWidth: 1.5, dash: [7, 5])))
             .onDrop(of: [.fileURL], isTargeted: $targeted) { providers in
                 for p in providers {
                     _ = p.loadObject(ofClass: URL.self) { u, _ in
@@ -410,13 +411,11 @@ struct ConverterView: View {
             }
 
             VStack(alignment: .leading, spacing: 8) {
-                Text(T("QAYSI FORMATGA", "CONVERT TO", "В КАКОЙ ФОРМАТ")).font(.system(size: 11)).foregroundStyle(Theme.muted)
+                Text(T("QAYSI FORMATGA", "CONVERT TO", "В КАКОЙ ФОРМАТ")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.muted)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], alignment: .leading, spacing: 8) {
                     ForEach(ConvFormat.allCases) { f in
                         Button { model.format = f } label: {
-                            Text(f.title).font(.system(size: 12.5)).frame(maxWidth: .infinity).padding(.vertical, 7)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(model.format == f ? Theme.cyan.opacity(0.16) : Color.white.opacity(0.07)))
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(model.format == f ? Theme.cyan.opacity(0.6) : .clear))
+                            Chip(title: f.title, on: model.format == f).frame(maxWidth: .infinity)
                         }.buttonStyle(.plain)
                     }
                 }
@@ -442,14 +441,20 @@ struct ConverterView: View {
                 }
                 Spacer()
                 Button(T("Konvertatsiya", "Convert", "Конвертировать")) { model.start() }
-                    .buttonStyle(AccentButtonStyle(color: Theme.cyan))
+                    .buttonStyle(AccentButtonStyle())
                     .disabled(model.pending.isEmpty || model.running)
                     .opacity(model.pending.isEmpty ? 0.5 : 1)
             }
             .padding(.bottom, 16)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 22)
         .frame(width: 600, height: 560)
+        .background(
+            ZStack {
+                VisualEffect(material: .underWindowBackground)
+                LinearGradient(colors: [Color(white: 0.13).opacity(0.70), Color(white: 0.07).opacity(0.78)], startPoint: .top, endPoint: .bottom)
+            }.ignoresSafeArea()
+        )
     }
 
     func choose() {

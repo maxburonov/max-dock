@@ -284,7 +284,6 @@ final class LauncherModel: ObservableObject {
             (T("Uyg'oq rejim", "Keep awake", "Не спать"), T("Mac uxlamasin — yoqish/o'chirish", "Toggle keep awake", "Вкл/выкл"),
              { AwakeModel.shared.toggle() }),
             (T("Ekrandan matn olish", "Capture text", "Текст с экрана"), "OCR", { OCR.capture() }),
-            (T("Rang olish", "Pick color", "Пипетка"), "HEX", { ColorPick.pick() }),
             (T("Konvertor", "Converter", "Конвертер"), "MP3 · WAV · MP4 · JPG", { ConverterWindow.show(files: []) }),
             (T("Mac'ni uxlatish", "Sleep Mac", "Сон"), "pmset sleepnow", { Shell.run("/usr/bin/pmset", ["sleepnow"]) }),
             (T("Ekranni o'chirish", "Turn display off", "Выключить экран"), "pmset displaysleepnow",
@@ -387,8 +386,8 @@ final class LauncherController {
         panel = p
         model.reset()
         p.setRoot(LauncherView(model: model))
-        p.setFrame(NSRect(origin: .zero, size: NSSize(width: 680, height: 470)), display: false)
-        p.setFrameOrigin(ScreenGeo.centerTop(NSSize(width: 680, height: 470)))
+        p.setFrame(NSRect(origin: .zero, size: NSSize(width: 700, height: 470)), display: false)
+        p.setFrameOrigin(ScreenGeo.centerTop(NSSize(width: 700, height: 470)))
         p.onResignKey = { [weak self] in self?.close() }
         p.makeKeyAndOrderFront(nil)
         keys.start { [weak self] e in self?.handle(e) ?? false }
@@ -429,44 +428,41 @@ struct LauncherView: View {
     @ObservedObject var model: LauncherModel
     @FocusState private var focused: Bool
 
+    var height: CGFloat {
+        model.results.isEmpty ? 68 : min(470, 69 + CGFloat(model.results.count) * 54 + 18)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass").font(.system(size: 20)).foregroundStyle(Theme.brand)
-                TextField(T("Ilova, fayl, 25*4, 100 usd…", "Apps, files, 25*4, 100 usd…", "Приложения, файлы, 25*4, 100 usd…"),
-                          text: $model.query)
-                    .textFieldStyle(.plain).font(.system(size: 22, weight: .regular)).focused($focused)
-                Kbd(text: HK.launcher.key?.display ?? "")
-            }
-            .padding(.horizontal, 18).frame(height: 62)
-            if !model.results.isEmpty {
-                Rectangle().fill(Theme.stroke).frame(height: 1)
-                ScrollView {
-                    VStack(spacing: 2) {
-                        ForEach(Array(model.results.enumerated()), id: \.element.id) { i, r in
-                            LaunchRow(r: r, index: i, selected: i == model.selected)
-                                .onTapGesture {
-                                    LauncherController.shared.close()
-                                    model.run(r)
-                                }
-                        }
-                    }.padding(8)
+            VStack(spacing: 0) {
+                HStack(spacing: 14) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 21, weight: .medium)).foregroundStyle(Theme.brand)
+                    TextField(T("Ilova, fayl, 25*4, 100 usd…", "Apps, files, 25*4, 100 usd…", "Приложения, файлы, 25*4, 100 usd…"),
+                              text: $model.query)
+                        .textFieldStyle(.plain).font(.system(size: 23, weight: .regular)).focused($focused)
+                    Kbd(text: HK.launcher.key?.display ?? "")
                 }
-                .frame(maxHeight: 400)
+                .padding(.horizontal, 22).frame(height: 68)
+                if !model.results.isEmpty {
+                    Rectangle().fill(Theme.stroke).frame(height: 0.5).padding(.horizontal, 14)
+                    ScrollView {
+                        VStack(spacing: 2) {
+                            ForEach(Array(model.results.enumerated()), id: \.element.id) { i, r in
+                                LaunchRow(r: r, index: i, selected: i == model.selected)
+                                    .onTapGesture {
+                                        LauncherController.shared.close()
+                                        model.run(r)
+                                    }
+                            }
+                        }.padding(10)
+                    }
+                }
             }
+            .frame(height: height, alignment: .top)
+            .glass(28)
             Spacer(minLength: 0)
         }
-        .frame(width: 680, height: 470, alignment: .top)
-        .mask(alignment: .top) {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .frame(height: model.results.isEmpty ? 62 : min(470, 63 + CGFloat(model.results.count) * 50 + 16))
-        }
-        .background(alignment: .top) {
-            ZStack { VisualEffect(); Theme.panel.opacity(0.72) }
-                .frame(height: model.results.isEmpty ? 62 : min(470, 63 + CGFloat(model.results.count) * 50 + 16))
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Theme.stroke))
-        }
+        .frame(width: 700, height: 470, alignment: .top)
         .onAppear { focused = true }
     }
 }
@@ -477,18 +473,17 @@ struct LaunchRow: View {
     let selected: Bool
 
     var body: some View {
-        HStack(spacing: 12) {
-            icon.frame(width: 32, height: 32)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(r.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                Text(r.subtitle).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
+        HStack(spacing: 14) {
+            icon.frame(width: 34, height: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.title).font(.system(size: 14.5, weight: selected ? .semibold : .medium)).lineLimit(1)
+                Text(r.subtitle).font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
             }
             Spacer()
             if index < 9 { Kbd(text: "⌘\(index + 1)") }
         }
-        .padding(.horizontal, 10).frame(height: 48)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(selected ? Theme.brand.opacity(0.18) : .clear))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(selected ? Theme.brand.opacity(0.5) : .clear))
+        .padding(.horizontal, 12).frame(height: 52)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(selected ? Color.white.opacity(0.16) : .clear))
         .contentShape(Rectangle())
     }
 
@@ -497,17 +492,13 @@ struct LaunchRow: View {
         case .app(let u), .file(let u):
             Image(nsImage: IconCache.icon(u.path)).resizable()
         case .calc:
-            sym("equal", Theme.brand)
+            Badge(icon: "equal", color: Theme.brand, size: 34)
         case .currency:
-            sym("banknote", Theme.green)
+            Badge(icon: "banknote", color: Theme.green, size: 34)
         case .command:
-            sym("bolt.fill", Theme.yellow)
+            Badge(icon: "bolt.fill", color: Theme.yellow, size: 34)
         case .web:
-            sym("globe", Theme.sky)
+            Badge(icon: "globe", color: Theme.sky, size: 34)
         }
-    }
-
-    func sym(_ name: String, _ c: Color) -> some View {
-        RoundedRectangle(cornerRadius: 8).fill(c).overlay(Image(systemName: name).foregroundStyle(Theme.onAccent).font(.system(size: 14, weight: .bold)))
     }
 }

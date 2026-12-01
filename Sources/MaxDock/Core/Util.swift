@@ -67,7 +67,7 @@ enum Paths {
 /// Modul yoqilganmi — "on.<nom>" kaliti.
 enum Module: String, CaseIterable, Identifiable {
     case launcher, appKeys, clipboard, snippets, snap, altTab, dockPreview, ocr, translate,
-         audio, awake, modes, converter, downloads, color
+         audio, awake, modes, converter, downloads
     var id: String { rawValue }
 
     var defaultOn: Bool { self != .downloads }

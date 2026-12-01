@@ -430,16 +430,14 @@ struct ClipboardPanelView: View {
                         .onChange(of: state.query) { _ in state.selected = 0 }
                     Kbd(text: HK.clipHistory.key?.display ?? "")
                 }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.08)))
+                .padding(.horizontal, 18).padding(.vertical, 12)
+                .background(Capsule().fill(Color.white.opacity(0.10)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5))
 
                 HStack(spacing: 6) {
                     ForEach(ClipPanelState.Filter.allCases, id: \.self) { f in
                         Button { state.filter = f; state.selected = 0 } label: {
-                            Text(title(f)).font(.system(size: 11.5, weight: state.filter == f ? .semibold : .regular))
-                                .padding(.horizontal, 10).padding(.vertical, 4)
-                                .background(Capsule().fill(state.filter == f ? Theme.amber : Color.white.opacity(0.08)))
-                                .foregroundStyle(state.filter == f ? Theme.onAccent : .white.opacity(0.85))
+                            Chip(title: title(f), on: state.filter == f)
                         }.buttonStyle(.plain)
                     }
                 }
@@ -467,17 +465,19 @@ struct ClipboardPanelView: View {
                     }
                 }
             }
-            .padding(16)
-            .frame(width: 500)
-
-            Rectangle().fill(Theme.stroke).frame(width: 1)
+            .padding(14)
+            .frame(width: 520)
 
             ClipPreview(item: current)
-                .padding(20)
+                .padding(22)
                 .frame(width: 360)
+                .frame(maxHeight: .infinity)
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Theme.card))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
+                .padding(10)
         }
-        .frame(height: 560)
-        .glass(18)
+        .frame(height: 580)
+        .glass(28)
         .onAppear { focused = true }
     }
 
@@ -487,7 +487,7 @@ struct ClipboardPanelView: View {
         case .text: return T("Matn", "Text", "Текст")
         case .image: return T("Rasm", "Images", "Картинки")
         case .link: return T("Havola", "Links", "Ссылки")
-        case .pinned: return T("📌 Qadalgan", "📌 Pinned", "📌 Закреплённые")
+        case .pinned: return T("Qadalgan", "Pinned", "Закреплённые")
         }
     }
 }
@@ -499,26 +499,26 @@ struct ClipRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AppIconView(bundleID: item.bundleID, size: 28)
+            AppIconView(bundleID: item.bundleID, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 if item.kind == .image, let u = item.imageURL, let img = NSImage(contentsOf: u) {
                     Image(nsImage: img).resizable().aspectRatio(contentMode: .fit).frame(height: 34)
                         .clipShape(RoundedRectangle(cornerRadius: 4))
                 } else {
-                    Text(item.title).font(.system(size: 13.5)).lineLimit(1).truncationMode(.tail)
+                    Text(item.title).font(.system(size: 14, weight: selected ? .semibold : .regular)).lineLimit(1).truncationMode(.tail)
                 }
                 Text("\(item.appName ?? "—") · \(item.kindTitle) · \(RelTime.string(item.date))")
                     .font(.system(size: 11)).foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 4)
-            if item.pinned { Image(systemName: "pin.fill").font(.system(size: 11)).foregroundStyle(Theme.amber) }
+            if item.pinned { Image(systemName: "pin.fill").font(.system(size: 11)).foregroundStyle(Theme.amber.opacity(0.9)) }
             if index < 9 { Kbd(text: "⌘\(index + 1)") }
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(selected ? Theme.amber.opacity(0.16) : Color.clear))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .stroke(selected ? Theme.amber.opacity(0.55) : Color.clear, lineWidth: 1))
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .fill(selected ? Color.white.opacity(0.16) : Color.clear))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(selected ? Color.white.opacity(0.28) : Color.clear, lineWidth: 0.5))
         .contentShape(Rectangle())
     }
 }
@@ -528,7 +528,10 @@ struct ClipPreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(T("KO'RINISH", "PREVIEW", "ПРОСМОТР")).font(.system(size: 11)).foregroundStyle(Theme.muted)
+            HStack(spacing: 8) {
+                ModuleBadge(module: .clipboard, size: 24)
+                Text(T("KO'RINISH", "PREVIEW", "ПРОСМОТР")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.muted)
+            }
             if let it = item {
                 Group {
                     switch it.kind {
@@ -551,7 +554,7 @@ struct ClipPreview: View {
                         ScrollView {
                             Text(it.text ?? "")
                                 .font(it.kind == .code ? .system(size: 12.5, design: .monospaced)
-                                      : .system(size: (it.text ?? "").count < 40 ? 24 : 13.5, weight: (it.text ?? "").count < 40 ? .bold : .regular))
+                                      : .system(size: (it.text ?? "").count < 40 ? 28 : 14, weight: (it.text ?? "").count < 40 ? .bold : .regular))
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }.frame(maxHeight: 300)
@@ -561,19 +564,18 @@ struct ClipPreview: View {
                 Spacer()
                 HStack(spacing: 8) {
                     Button(T("↩ Joylash", "↩ Paste", "↩ Вставить")) { ClipboardPanelController.shared.pick(it, plain: false) }
-                        .buttonStyle(AccentButtonStyle(color: Theme.amber))
+                        .buttonStyle(AccentButtonStyle())
                     if it.kind != .image && it.kind != .file {
                         Button(T("⇧↩ Formatsiz", "⇧↩ Plain", "⇧↩ Без формата")) { ClipboardPanelController.shared.pick(it, plain: true) }
                             .buttonStyle(GhostButtonStyle())
                     }
-                    Button(it.pinned ? T("Bo'shatish", "Unpin", "Открепить") : T("📌 Qadash", "📌 Pin", "📌 Закрепить")) {
-                        ClipboardStore.shared.togglePin(it)
-                    }.buttonStyle(GhostButtonStyle())
+                    Button { ClipboardStore.shared.togglePin(it) } label: { Image(systemName: it.pinned ? "pin.slash" : "pin") }
+                        .buttonStyle(GhostButtonStyle()).help(it.pinned ? T("Bo'shatish", "Unpin", "Открепить") : T("Qadash", "Pin", "Закрепить"))
                     Button { ClipboardStore.shared.delete(it) } label: { Image(systemName: "trash") }
                         .buttonStyle(GhostButtonStyle())
                 }
-                Text(T("🔒 Parol menejerlaridan nusxalanganlar saqlanmaydi", "🔒 Copies from password managers are never saved",
-                       "🔒 Копии из менеджеров паролей не сохраняются"))
+                Text(T("Parol menejerlaridan nusxalanganlar saqlanmaydi", "Copies from password managers are never saved",
+                       "Копии из менеджеров паролей не сохраняются"))
                     .font(.system(size: 11)).foregroundStyle(Theme.muted)
             } else {
                 Spacer()

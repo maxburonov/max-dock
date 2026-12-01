@@ -128,9 +128,9 @@ struct AltTabView: View {
     var body: some View {
         let cols = max(1, min(model.windows.count, 6))
         VStack(spacing: 12) {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(196), spacing: 8), count: cols), spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(196), spacing: 10), count: cols), spacing: 10) {
                 ForEach(Array(model.windows.enumerated()), id: \.element.id) { i, w in
-                    WindowCard(win: w, image: thumbs.image(w.id), selected: i == model.selected, accent: Theme.blue)
+                    WindowCard(win: w, image: thumbs.image(w.id), selected: i == model.selected, accent: .white)
                         .onTapGesture { pick(i) }
                 }
             }
@@ -142,8 +142,8 @@ struct AltTabView: View {
                 Kbd(text: "⌥⎋"); Text(T("bekor", "cancel", "отмена")).foregroundStyle(Theme.muted)
             }.font(.system(size: 11))
         }
-        .padding(16)
-        .glass(20)
+        .padding(18)
+        .glass(30)
     }
 }
 
@@ -157,10 +157,10 @@ struct WindowCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.black.opacity(0.25))
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black.opacity(0.25))
                 if let image {
                     Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 } else if let u = win.bundleURL {
                     Image(nsImage: IconCache.icon(u.path)).resizable().frame(width: 56, height: 56).opacity(0.9)
                 }
@@ -184,8 +184,8 @@ struct WindowCard: View {
             }
         }
         .padding(8)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(selected ? accent.opacity(0.16) : .clear))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(selected ? accent : .clear, lineWidth: 2))
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(selected ? accent.opacity(0.16) : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(selected ? accent.opacity(0.75) : .clear, lineWidth: 2))
         .contentShape(Rectangle())
     }
 }

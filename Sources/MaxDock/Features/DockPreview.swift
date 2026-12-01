@@ -212,7 +212,7 @@ struct DockPreviewView: View {
             HStack(spacing: 10) {
                 ForEach(model.windows.prefix(6)) { w in
                     ZStack(alignment: .topTrailing) {
-                        WindowCard(win: w, image: thumbs.image(w.id), selected: model.hovered == w.id, accent: Theme.sky, width: 210)
+                        WindowCard(win: w, image: thumbs.image(w.id), selected: model.hovered == w.id, accent: .white, width: 210)
                             .onHover { h in model.hovered = h ? w.id : (model.hovered == w.id ? nil : model.hovered) }
                             .onTapGesture { DockPreviewController.shared.pick(w) }
                         Button { DockPreviewController.shared.close(w) } label: {
@@ -223,7 +223,7 @@ struct DockPreviewView: View {
                 }
             }
         }
-        .padding(14)
-        .glass(16)
+        .padding(16)
+        .glass(26)
     }
 }
