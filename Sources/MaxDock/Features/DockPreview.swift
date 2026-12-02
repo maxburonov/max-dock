@@ -25,6 +25,8 @@ final class DockPreviewController {
     private var iconFrame: CGRect = .zero   // AppKit koordinatalarida
     private var rootSet = false
     private var trailing: DispatchWorkItem?
+    /// Bosilgan (o'ng yoki chap) belgi: sichqoncha boshqa belgiga o'tmaguncha ko'rinish chiqmaydi
+    private var suppressed: pid_t?
     @AppStorageCompat("dock.delay") var delay: Double = 0.35
 
     func start() {
@@ -32,8 +34,9 @@ final class DockPreviewController {
         moveMon = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { _ in
             Task { @MainActor in DockPreviewController.shared.mouseMoved() }
         }
-        clickMon = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { _ in
-            Task { @MainActor in DockPreviewController.shared.clicked() }
+        clickMon = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { e in
+            let loc = e.locationInWindow   // global monitor: ekran koordinatasi
+            Task { @MainActor in DockPreviewController.shared.clicked(at: loc) }
         }
     }
 
@@ -45,10 +48,22 @@ final class DockPreviewController {
         hide()
     }
 
-    private func clicked() {
-        // Panel ichidagi bosish global monitor'ga kelmaydi — demak tashqarida bosildi
+    private func clicked(at loc: CGPoint) {
+        // Panel ichidagi bosish global monitor'ga kelmaydi — demak tashqarida bosildi.
+        // Dock belgisi bosilgan bo'lsa (masalan o'ng tugma → "Yopish" menyusi) — shu belgi uchun ko'rinishni to'xtatamiz.
         hoverWork?.cancel()
+        if Perms.accessibility, let item = dockItem(at: ScreenGeo.flipPoint(loc)) {
+            suppressed = item.pid
+        } else if let pid = currentPID {
+            suppressed = pid
+        }
         hide()
+    }
+
+    /// Sichqoncha Dock kontekst menyusi ustidami?
+    private func isMenu(at p: CGPoint) -> Bool {
+        guard let el = AX.element(at: p), let role: String = AX.attr(el, kAXRoleAttribute) else { return false }
+        return role == kAXMenuRole || role == kAXMenuItemRole
     }
 
     private func nearDock(_ m: CGPoint, _ s: NSScreen) -> Bool {
@@ -86,8 +101,11 @@ final class DockPreviewController {
             hideWork?.cancel()
             return
         }
+        // Kontekst menyu ochiq — hech narsa ko'rsatmaymiz
+        if suppressed != nil, Perms.accessibility, isMenu(at: ScreenGeo.flipPoint(m)) { return }
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(m, $0.frame, false) }), nearDock(m, screen),
               Perms.accessibility else {
+            suppressed = nil
             scheduleHide()
             return
         }
@@ -96,6 +114,8 @@ final class DockPreviewController {
             if !NSMouseInRect(m, iconFrame.insetBy(dx: -20, dy: -40), false) { scheduleHide() }
             return
         }
+        if item.pid == suppressed { return }
+        suppressed = nil
         hideWork?.cancel()
         if item.pid == currentPID, panel?.isVisible == true { return }
         hoverWork?.cancel()
@@ -127,6 +147,7 @@ final class DockPreviewController {
     }
 
     private func show(_ item: DockItem) {
+        if item.pid == suppressed { return }
         let wins = WindowList.current(pid: item.pid)
         guard !wins.isEmpty else { hide(); return }
         currentPID = item.pid
