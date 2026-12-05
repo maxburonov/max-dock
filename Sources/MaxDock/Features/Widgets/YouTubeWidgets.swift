@@ -54,10 +54,10 @@ final class YouTubeWidgets: ObservableObject {
     private var observers: [String: NSObjectProtocol] = [:]
     private var running = false
 
-    var hidden: Bool {
-        get { UserDefaults.standard.bool(forKey: "yt.hidden") }
-        set { UserDefaults.standard.set(newValue, forKey: "yt.hidden") }
+    @Published var hidden: Bool = UserDefaults.standard.bool(forKey: "yt.hidden") {
+        didSet { UserDefaults.standard.set(hidden, forKey: "yt.hidden") }
     }
+    private var screenObs: NSObjectProtocol?
 
     private init() {
         if let d = UserDefaults.standard.data(forKey: "yt.widgets"),
@@ -71,12 +71,33 @@ final class YouTubeWidgets: ObservableObject {
     // MARK: Hayot sikli
 
     func start() {
+        guard Module.youtube.isOn else { return }
         running = true
         YouTubeStore.shared.start()
         rebuild()
+        if screenObs == nil {
+            screenObs = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+                Task { @MainActor in YouTubeWidgets.shared.reclamp() }
+            }
+        }
+    }
+
+    /// Ekran o'zgarganda (monitor uzildi, ruxsat o'zgardi) vidjetlarni ko'rinadigan joyga qaytaradi
+    private func reclamp() {
+        for (_, p) in panels { p.setFrame(clamp(p.frame), display: true) }
+    }
+
+    private func clamp(_ r: NSRect) -> NSRect {
+        func area(_ s: NSScreen) -> CGFloat { let i = s.visibleFrame.intersection(r); return i.isNull ? 0 : i.width * i.height }
+        guard let scr = NSScreen.screens.max(by: { area($0) < area($1) }), area(scr) > 0 else { return defaultFrame(r.size) }
+        let vf = scr.visibleFrame
+        let x = min(max(r.minX, vf.minX + 8), max(vf.minX + 8, vf.maxX - r.width - 8))
+        let y = min(max(r.minY, vf.minY + 8), max(vf.minY + 8, vf.maxY - r.height - 8))
+        return NSRect(x: x, y: y, width: r.width, height: r.height)
     }
 
     func stop() {
+        if let o = screenObs { NotificationCenter.default.removeObserver(o); screenObs = nil }
         running = false
         for (id, p) in panels { p.orderOut(nil); p.close(); removeObserver(id) }
         panels = [:]
@@ -84,6 +105,7 @@ final class YouTubeWidgets: ObservableObject {
     }
 
     func toggle() {
+        guard Module.youtube.isOn else { return }
         hidden.toggle()
         if !running { start() } else { rebuild() }
     }
@@ -91,6 +113,7 @@ final class YouTubeWidgets: ObservableObject {
     // MARK: Spetsifikatsiya o'zgarishlari
 
     func add(kind: String) {
+        guard Module.youtube.isOn else { return }
         let store = YouTubeStore.shared
         // Kichik va o'rta vidjetga hali vidjeti yo'q kanalni beramiz
         let used = Set(specs.compactMap(\.channel))
@@ -114,7 +137,7 @@ final class YouTubeWidgets: ObservableObject {
         if let p = panels[id] {
             let old = p.frame
             let s = YTSize.size(kind)
-            p.setFrame(NSRect(x: old.minX, y: old.maxY - s.height, width: s.width, height: s.height), display: true)
+            p.setFrame(clamp(NSRect(x: old.minX, y: old.maxY - s.height, width: s.width, height: s.height)), display: true)
             p.invalidateShadow()
         }
     }
@@ -165,7 +188,7 @@ final class YouTubeWidgets: ObservableObject {
         if let s = UserDefaults.standard.string(forKey: "yt.frame.\(spec.id)") {
             var r = NSRectFromString(s)
             r.size = size
-            panel.setFrame(r, display: false)
+            panel.setFrame(clamp(r), display: false)
         } else {
             panel.setFrame(defaultFrame(size), display: false)
         }
@@ -189,6 +212,7 @@ final class YouTubeWidgets: ObservableObject {
             if y < vf.minY + 20 { y = vf.maxY - 20 - size.height; x -= size.width + 16 }
             tries += 1
         }
+        x = max(x, vf.minX + 20)
         return NSRect(x: x, y: y, width: size.width, height: size.height)
     }
 }

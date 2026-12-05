@@ -5,16 +5,17 @@ struct YouTubeSettings: View {
     @ObservedObject private var store = YouTubeStore.shared
     @ObservedObject private var mgr = YouTubeWidgets.shared
     @State private var key = ""
-    @State private var keySaved = YTKeychain.get().isEmpty == false
     @State private var handle = ""
     @State private var message: String?
     @State private var adding = false
+
+    private var on: Bool { Module.youtube.isOn }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SettingsGroup {
                 SettingRow(title: T("API kalit", "API key", "API-ключ"),
-                           sub: keySaved ? T("Saqlangan (Keyçainʼda)", "Saved (in the Keychain)", "Сохранён (в Связке ключей)")
+                           sub: store.hasKey ? T("Saqlangan (Keyçainʼda)", "Saved (in the Keychain)", "Сохранён (в Связке ключей)")
                                          : T("Hali kiritilmagan", "Not entered yet", "Ещё не введён")) {
                     HStack(spacing: 8) {
                         SecureField(T("Kalitni qöying", "Paste the key", "Вставьте ключ"), text: $key)
@@ -27,7 +28,7 @@ struct YouTubeSettings: View {
                            sub: T("Iş stolida turadi, siçqonça bilan suriladi", "They sit on the desktop and can be dragged", "Лежат на рабочем столе, их можно двигать"),
                            last: true) {
                     Toggle("", isOn: Binding(get: { !mgr.hidden }, set: { _ in mgr.toggle() }))
-                        .toggleStyle(.switch).labelsHidden().tint(Theme.toggle)
+                        .toggleStyle(.switch).labelsHidden().tint(Theme.toggle).disabled(!on)
                 }
             }
 
@@ -63,9 +64,9 @@ struct YouTubeSettings: View {
 
             Text(T("Vidjet qöşiş", "Add a widget", "Добавить виджет")).font(.system(size: 12, weight: .semibold)).padding(.horizontal, 4)
             HStack(spacing: 10) {
-                Button(T("Kiçik", "Small", "Малый")) { mgr.add(kind: "s") }.buttonStyle(GhostButtonStyle())
-                Button(T("Örta", "Medium", "Средний")) { mgr.add(kind: "m") }.buttonStyle(GhostButtonStyle())
-                Button(T("Katta", "Large", "Большой")) { mgr.add(kind: "l") }.buttonStyle(GhostButtonStyle())
+                Button(T("Kiçik", "Small", "Малый")) { mgr.add(kind: "s") }.buttonStyle(GhostButtonStyle()).disabled(!on)
+                Button(T("Örta", "Medium", "Средний")) { mgr.add(kind: "m") }.buttonStyle(GhostButtonStyle()).disabled(!on)
+                Button(T("Katta", "Large", "Большой")) { mgr.add(kind: "l") }.buttonStyle(GhostButtonStyle()).disabled(!on)
             }
 
             Text(T("60 daqiqa va 48 soatlik körişlar Max Dock yoqilgan paytdan boşlab töplanadi, şuning uçun birinçi ikki kun grafik tölmay turadi. Obunaçi sonini YouTube 3 raqamgaça yaxlitlaydi, yangi obunaçi şu çegara ötganda körinadi.",
@@ -76,10 +77,8 @@ struct YouTubeSettings: View {
     }
 
     private func saveKey() {
-        YTKeychain.set(key.trimmingCharacters(in: .whitespacesAndNewlines))
+        store.setKey(key.trimmingCharacters(in: .whitespacesAndNewlines))
         key = ""
-        keySaved = YTKeychain.get().isEmpty == false
-        store.error = nil
         store.refresh()
         Toast.show(T("Kalit saqlandi", "Key saved", "Ключ сохранён"), nil, icon: "checkmark.circle.fill", color: Theme.green)
     }

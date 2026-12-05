@@ -108,6 +108,10 @@ final class YouTubeStore: ObservableObject {
     @Published var newSubs: [String: YTNewSubs] = [:]
     @Published var busy = false
 
+    @Published private(set) var hasKey = false
+    private var cachedKey = ""
+    private var blockedUntil: Date?
+    private var lastFetch = Date.distantPast
     private var timer: Timer?
     private var started = false
 
@@ -115,9 +119,18 @@ final class YouTubeStore: ObservableObject {
         if let d = UserDefaults.standard.data(forKey: "yt.channels"),
            let c = try? JSONDecoder().decode([YTChannel].self, from: d) { channels = c }
         snaps = Self.loadSnaps()
+        cachedKey = YTKeychain.get()
+        hasKey = !cachedKey.isEmpty
     }
 
-    var hasKey: Bool { !YTKeychain.get().isEmpty }
+    /// Kalitni Keychain'ga yozadi; keyin xotirada saqlanadi (har safar Keychain'ga murojaat qilinmaydi)
+    func setKey(_ k: String) {
+        cachedKey = k
+        YTKeychain.set(k)
+        hasKey = !k.isEmpty
+        blockedUntil = nil
+        error = nil
+    }
 
     // MARK: Ishga tushirish
 
@@ -138,20 +151,22 @@ final class YouTubeStore: ObservableObject {
 
     // MARK: Saqlash
 
-    private static var fileURL: URL {
+    private nonisolated static let ioQueue = DispatchQueue(label: "uz.max.dock.youtube.io", qos: .utility)
+
+    private nonisolated static var fileURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Max Dock")
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         return base.appendingPathComponent("youtube.json")
     }
 
-    private static func loadSnaps() -> [String: [YTSnap]] {
+    private nonisolated static func loadSnaps() -> [String: [YTSnap]] {
         guard let d = try? Data(contentsOf: fileURL), let s = try? JSONDecoder().decode([String: [YTSnap]].self, from: d) else { return [:] }
         return s
     }
 
     private func saveSnaps() {
         let copy = snaps
-        DispatchQueue.global(qos: .utility).async {
+        Self.ioQueue.async {
             if let d = try? JSONEncoder().encode(copy) { try? d.write(to: YouTubeStore.fileURL, options: .atomic) }
         }
     }
@@ -162,10 +177,22 @@ final class YouTubeStore: ObservableObject {
 
     // MARK: Tarmoq
 
-    private nonisolated static func request(_ items: [URLQueryItem]) -> URL? {
+    /// Kesh va diskka yozishsiz sessiya: API kalit hech qayerda qolmaydi
+    private nonisolated static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.urlCache = nil
+        c.requestCachePolicy = .reloadIgnoringLocalCacheData
+        c.timeoutIntervalForRequest = 15
+        return URLSession(configuration: c)
+    }()
+
+    private nonisolated static func request(_ items: [URLQueryItem], key: String) -> URLRequest? {
         var c = URLComponents(string: "https://www.googleapis.com/youtube/v3/channels")
         c?.queryItems = items
-        return c?.url
+        guard let url = c?.url else { return nil }
+        var r = URLRequest(url: url)
+        r.setValue(key, forHTTPHeaderField: "X-Goog-Api-Key")
+        return r
     }
 
     private nonisolated static func message(_ data: Data, _ code: Int) -> String {
@@ -188,7 +215,7 @@ final class YouTubeStore: ObservableObject {
             guard let id = it["id"] as? String else { continue }
             let st = it["statistics"] as? [String: Any] ?? [:]
             let sn = it["snippet"] as? [String: Any] ?? [:]
-            let views = Int64(st["viewCount"] as? String ?? "") ?? 0
+            guard let views = Int64(st["viewCount"] as? String ?? "") else { continue }
             let hidden = st["hiddenSubscriberCount"] as? Bool ?? false
             let subs = hidden ? -1 : (Int64(st["subscriberCount"] as? String ?? "") ?? -1)
             let thumbs = sn["thumbnails"] as? [String: Any]
@@ -199,18 +226,25 @@ final class YouTubeStore: ObservableObject {
     }
 
     func refresh() {
-        let key = YTKeychain.get()
+        let key = cachedKey
         guard !channels.isEmpty, !key.isEmpty, !busy else { return }
-        let ids = channels.map(\.id).joined(separator: ",")
-        guard let url = Self.request([URLQueryItem(name: "part", value: "statistics"), URLQueryItem(name: "id", value: ids),
-                                      URLQueryItem(name: "key", value: key)]) else { return }
+        if let b = blockedUntil, b > Date() { return }
+        guard Date().timeIntervalSince(lastFetch) >= 20 else { return }
+        let ids = channels.prefix(50).map(\.id).joined(separator: ",")
+        guard let req = Self.request([URLQueryItem(name: "part", value: "statistics"), URLQueryItem(name: "id", value: ids)], key: key) else { return }
         busy = true
+        lastFetch = Date()
         Task {
             defer { self.busy = false }
             do {
-                let (data, resp) = try await URLSession.shared.data(from: url)
+                let (data, resp) = try await Self.session.data(for: req)
                 let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-                guard code == 200 else { self.error = Self.message(data, code); return }
+                guard code == 200 else {
+                    self.error = Self.message(data, code)
+                    // kalit noto'g'ri yoki limit tugagan bo'lsa, har daqiqa urinmaymiz
+                    if code == 400 || code == 403 { self.blockedUntil = Date().addingTimeInterval(1800) }
+                    return
+                }
                 self.apply(Self.parse(data))
             } catch {
                 self.error = T("Internetga ulanib bölmadi", "Couldn’t reach the internet", "Нет подключения к интернету")
@@ -220,19 +254,29 @@ final class YouTubeStore: ObservableObject {
 
     private func apply(_ infos: [YTChannelInfo]) {
         let now = Date().timeIntervalSince1970
+        var gained: Int64 = 0
+        var names: [String] = []
         for info in infos {
             var arr = snaps[info.id] ?? []
-            if let prev = arr.last(where: { $0.s >= 0 }), info.subs >= 0, info.subs > prev.s {
-                let diff = info.subs - prev.s
-                newSubs[info.id] = YTNewSubs(count: diff, at: Date())
-                let name = channels.first(where: { $0.id == info.id })?.title ?? info.title
-                Toast.show(T("+\(diff) yangi obunaçi", "+\(diff) new subscriber", "+\(diff) новый подписчик"), name,
-                           icon: "person.crop.circle.badge.plus", color: Theme.green)
+            // Faqat oldingi o'lchovdan 3 daqiqa ichida, va oxirgi 24 soatdagi eng yuqori sondan oshsagina
+            if let prev = arr.last(where: { $0.s >= 0 }), now - prev.t < 180, info.subs > prev.s {
+                let peak = arr.filter { now - $0.t < 86_400 && $0.s >= 0 }.map(\.s).max() ?? prev.s
+                if info.subs > peak {
+                    let diff = info.subs - prev.s
+                    newSubs[info.id] = YTNewSubs(count: diff, at: Date())
+                    gained += diff
+                    names.append(channels.first(where: { $0.id == info.id })?.title ?? info.title)
+                }
             }
             arr.append(YTSnap(t: now, v: info.views, s: info.subs))
+            // Kesim chegarasidan oldingi eng yangi o'lchovni saqlaymiz: 48 soatlik asos yo'qolmasin
             let cutoff = now - 49 * 3600
-            if let first = arr.firstIndex(where: { $0.t >= cutoff }), first > 0 { arr.removeFirst(first) }
+            if let i = arr.lastIndex(where: { $0.t < cutoff }), i > 0 { arr.removeFirst(i) }
             snaps[info.id] = arr
+        }
+        if gained > 0 {
+            Toast.show(T("+\(gained) yangi obunaçi", "+\(gained) new subscriber", "+\(gained) новый подписчик"), names.joined(separator: ", "),
+                       icon: "person.crop.circle.badge.plus", color: Theme.green)
         }
         updated = Date()
         error = nil
@@ -246,6 +290,7 @@ final class YouTubeStore: ObservableObject {
         var s = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if let r = s.range(of: "youtube.com/") { s = String(s[r.upperBound...]) }
         if let q = s.firstIndex(where: { $0 == "?" || $0 == "#" }) { s = String(s[..<q]) }
+        if s.hasPrefix("c/") || s.hasPrefix("user/") { return (nil, nil) }
         if s.hasPrefix("channel/") { s = String(s.dropFirst(8)) }
         if let slash = s.firstIndex(of: "/") { s = String(s[..<slash]) }
         if s.hasPrefix("UC"), s.count == 24 { return (s, nil) }
@@ -255,16 +300,16 @@ final class YouTubeStore: ObservableObject {
 
     /// Xato matnini qaytaradi, muvaffaqiyatda nil
     func addChannel(_ input: String) async -> String? {
-        let key = YTKeychain.get()
+        let key = cachedKey
         guard !key.isEmpty else { return T("Avval API kalitni kiriting", "Enter the API key first", "Сначала введите API-ключ") }
         let n = Self.normalize(input)
-        var q = [URLQueryItem(name: "part", value: "snippet,statistics"), URLQueryItem(name: "key", value: key)]
+        var q = [URLQueryItem(name: "part", value: "snippet,statistics")]
         if let id = n.id { q.append(URLQueryItem(name: "id", value: id)) }
         else if let h = n.handle { q.append(URLQueryItem(name: "forHandle", value: h)) }
         else { return T("Kanal nomini yozing, masalan @maxbro", "Type a channel name, e.g. @maxbro", "Введите имя канала, например @maxbro") }
-        guard let url = Self.request(q) else { return T("Notöğri nom", "Invalid name", "Неверное имя") }
+        guard let req = Self.request(q, key: key) else { return T("Notöğri nom", "Invalid name", "Неверное имя") }
         do {
-            let (data, resp) = try await URLSession.shared.data(from: url)
+            let (data, resp) = try await Self.session.data(for: req)
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             guard code == 200 else { return Self.message(data, code) }
             guard let info = Self.parse(data).first else { return T("Bunday kanal topilmadi", "No such channel found", "Такой канал не найден") }
@@ -291,7 +336,7 @@ final class YouTubeStore: ObservableObject {
     private func loadAvatar(_ c: YTChannel) {
         guard avatars[c.id] == nil, let t = c.thumb, let url = URL(string: t) else { return }
         Task {
-            if let (d, _) = try? await URLSession.shared.data(from: url), let img = NSImage(data: d) { self.avatars[c.id] = img }
+            if let (d, _) = try? await Self.session.data(from: url), let img = NSImage(data: d) { self.avatars[c.id] = img }
         }
     }
 
@@ -299,11 +344,22 @@ final class YouTubeStore: ObservableObject {
 
     func latest(_ id: String) -> YTSnap? { snaps[id]?.last }
 
+    /// t paytdagi ko'rishlar: 5 daqiqa ichida o'lchov bo'lsa o'sha, bo'lmasa (uyqu, o'chiq turgan payt) ikki qo'shni o'lchov orasida tekis taqsimlanadi
+    private static func value(_ arr: [YTSnap], at t: Double) -> Int64? {
+        guard let i = arr.lastIndex(where: { $0.t <= t }) else { return nil }
+        let a = arr[i]
+        if t - a.t <= 300 { return a.v }
+        guard i + 1 < arr.count else { return nil }
+        let b = arr[i + 1]
+        let f = (t - a.t) / max(1, b.t - a.t)
+        return a.v + Int64(Double(b.v - a.v) * f)
+    }
+
     /// Oxirgi `hours` soatdagi ko'rishlar. partial — ma'lumot hali to'liq yig'ilmagan
     func delta(_ id: String, hours: Double) -> (value: Int64, partial: Bool)? {
         guard let arr = snaps[id], let last = arr.last else { return nil }
         let target = last.t - hours * 3600
-        if let base = arr.last(where: { $0.t <= target }) { return (max(0, last.v - base.v), false) }
+        if let base = Self.value(arr, at: target) { return (max(0, last.v - base), false) }
         guard let first = arr.first, first.t < last.t else { return (0, true) }
         return (max(0, last.v - first.v), true)
     }
@@ -312,10 +368,9 @@ final class YouTubeStore: ObservableObject {
     func hourly(_ id: String) -> [Int64] {
         var out = [Int64](repeating: 0, count: 48)
         guard let arr = snaps[id], let last = arr.last else { return out }
-        func value(_ t: Double) -> Int64? { arr.last(where: { $0.t <= t })?.v }
         for k in 0..<48 {
             let end = last.t - Double(47 - k) * 3600
-            if let e = value(end), let s = value(end - 3600) { out[k] = max(0, e - s) }
+            if let e = Self.value(arr, at: end), let s = Self.value(arr, at: end - 3600) { out[k] = max(0, e - s) }
         }
         return out
     }
