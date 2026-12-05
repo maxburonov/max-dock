@@ -101,10 +101,24 @@ enum FinderIntegration {
         return u.standardizedFileURL.path == Bundle.main.bundleURL.standardizedFileURL.path
     }
 
+    /// Oxirgi xatoning matni (Toast'da ko'rsatiladi, sababini topish uchun)
+    static var lastError: String?
+
     static func setDefaultViewer(_ on: Bool, done: @escaping (Bool) -> Void) {
         let app = on ? Bundle.main.bundleURL : URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
+        let bid = on ? (Bundle.main.bundleIdentifier ?? "uz.max.dock") : "com.apple.finder"
+        lastError = nil
+        // 1) Launch Services: so'rovsiz ishlaydi va papkalar uchun ishonchli
+        let st = LSSetDefaultRoleHandlerForContentType(UTType.folder.identifier as CFString, LSRolesMask.all, bid as CFString)
+        if st == noErr, isDefaultViewer == on { done(true); return }
+        // 2) NSWorkspace orqali
         NSWorkspace.shared.setDefaultApplication(at: app, toOpen: UTType.folder) { err in
-            DispatchQueue.main.async { done(err == nil) }
+            DispatchQueue.main.async {
+                let applied = isDefaultViewer == on
+                if err == nil && applied { done(true); return }
+                lastError = err?.localizedDescription ?? (st != noErr ? "LS \(st)" : "not applied")
+                done(false)
+            }
         }
     }
 }
