@@ -110,3 +110,10 @@ func appName(bundleID: String?) -> String? {
     guard let id = bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
     return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
 }
+
+import SystemConfiguration
+
+/// Mac nomi — tez (tarmoq so'rovisiz)
+enum MacName {
+    static let value: String = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? "Mac"
+}

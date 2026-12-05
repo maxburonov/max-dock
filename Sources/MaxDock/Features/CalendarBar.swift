@@ -28,15 +28,20 @@ final class CalendarBar: NSObject, ObservableObject, NSPopoverDelegate {
         super.init()
     }
 
+    private var cachedCal: (Lang, Calendar)?
     var calendar: Calendar {
+        let l = Lang.current
+        if let c = cachedCal, c.0 == l { return c.1 }
         var c = Calendar(identifier: .gregorian)
-        c.locale = Lang.current.locale
-        c.firstWeekday = Lang.current == .en ? 1 : 2
+        c.locale = l.locale
+        c.firstWeekday = l == .en ? 1 : 2
+        cachedCal = (l, c)
         return c
     }
 
     func start() {
         guard item == nil else { return }
+        MenuBarHider.placeNew("maxdock.calendar")
         let it = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         it.autosaveName = "maxdock.calendar"
         it.button?.target = self
@@ -163,68 +168,79 @@ final class CalendarBar: NSObject, ObservableObject, NSPopoverDelegate {
 enum QuickEventParser {
     struct Result { let title: String; let start: Date; let allDay: Bool }
 
+    private static func find(_ pattern: String, in s: String) -> (Range<String.Index>, [String?])? {
+        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        let ns = s as NSString
+        guard let m = re.firstMatch(in: s, range: NSRange(location: 0, length: ns.length)),
+              let r = Range(m.range, in: s) else { return nil }
+        let groups: [String?] = (1..<m.numberOfRanges).map { i in
+            m.range(at: i).location == NSNotFound ? nil : ns.substring(with: m.range(at: i))
+        }
+        return (r, groups)
+    }
+
     static func parse(_ raw: String, calendar cal: Calendar, now: Date = Date()) -> Result? {
-        var s = " " + raw.lowercased() + " "
+        // Tinish belgilarini bo'shliqqa (vaqtdagi nuqtadan tashqari); asl harf kattaligi saqlanadi
+        var s = " " + raw.replacingOccurrences(of: #"[,;!?]|(?<!\d)\.|\.(?!\d)"#, with: " ", options: .regularExpression) + " "
         var day = cal.startOfDay(for: now)
+        var explicitDay = false
         var hour: Int?, minute = 0
 
-        func strip(_ w: String) { s = s.replacingOccurrences(of: w, with: " ") }
-
-        let rel: [(String, Int)] = [("bugun", 0), ("ertaga", 1), ("indinga", 2), ("today", 0), ("tomorrow", 1),
-                                    ("сегодня", 0), ("завтра", 1), ("послезавтра", 2)]
-        for (w, d) in rel.sorted(by: { $0.0.count > $1.0.count }) where s.contains(" \(w) ") || s.contains(" \(w)da ") {
+        // Nisbiy kunlar
+        let rel: [String: Int] = ["bugun": 0, "ertaga": 1, "indinga": 2, "today": 0, "tomorrow": 1,
+                                  "сегодня": 0, "завтра": 1, "послезавтра": 2]
+        if case let (r, g)? = find(#"\b(posle zavtra|послезавтра|indinga|ertaga|bugun|tomorrow|today|завтра|сегодня)(da|ga)?\b"#, in: s),
+           let w = g[0]?.lowercased(), let d = rel[w] {
             day = cal.date(byAdding: .day, value: d, to: day) ?? day
-            strip(" \(w)da "); strip(" \(w) ")
-            break
+            explicitDay = true
+            s.replaceSubrange(r, with: " ")
         }
-        // Hafta kunlari (1 = yakshanba)
-        let wd: [(String, Int)] = [("dushanba", 2), ("seshanba", 3), ("chorshanba", 4), ("çorşanba", 4), ("payshanba", 5), ("payşanba", 5),
-                                   ("juma", 6), ("shanba", 7), ("şanba", 7), ("yakshanba", 1), ("yakşanba", 1),
+        // Hafta kunlari (1 — yakshanba); uzunlari oldin, so'z chegarasi bilan
+        let wd: [(String, Int)] = [("yakshanba", 1), ("yakşanba", 1), ("dushanba", 2), ("duşanba", 2), ("seshanba", 3), ("seşanba", 3),
+                                   ("chorshanba", 4), ("çorşanba", 4), ("payshanba", 5), ("payşanba", 5), ("juma", 6),
+                                   ("shanba", 7), ("şanba", 7),
                                    ("monday", 2), ("tuesday", 3), ("wednesday", 4), ("thursday", 5), ("friday", 6), ("saturday", 7), ("sunday", 1),
                                    ("понедельник", 2), ("вторник", 3), ("среду", 4), ("среда", 4), ("четверг", 5), ("пятницу", 6), ("пятница", 6),
                                    ("субботу", 7), ("суббота", 7), ("воскресенье", 1)]
-        for (w, n) in wd.sorted(by: { $0.0.count > $1.0.count }) where s.contains(w) {
-            let cur = cal.component(.weekday, from: day)
-            var add = (n - cur + 7) % 7
+        let alt = wd.map(\.0).sorted { $0.count > $1.count }.joined(separator: "|")
+        if case let (r, g)? = find("\\b(\(alt))(\\s*kuni)?(da|ga)?\\b", in: s), let w = g[0]?.lowercased(),
+           let n = wd.first(where: { $0.0 == w })?.1 {
+            let base = cal.startOfDay(for: now)
+            var add = (n - cal.component(.weekday, from: base) + 7) % 7
             if add == 0 { add = 7 }
-            day = cal.date(byAdding: .day, value: add, to: cal.startOfDay(for: now)) ?? day
-            for suf in ["kuni", "da", ""] { strip(w + suf) }
-            break
-        }
-        // Vaqt: 15:00, 15.30, soat 3 da, at 3pm, в 15
-        if let r = s.range(of: #"(\d{1,2})[:\.](\d{2})"#, options: .regularExpression) {
-            let parts = s[r].split(whereSeparator: { $0 == ":" || $0 == "." })
-            hour = Int(parts[0]); minute = Int(parts[1]) ?? 0
-            s.replaceSubrange(r, with: " ")
-        } else if let r = s.range(of: #"(soat|at|в)\s+(\d{1,2})\s*(pm|am)?"#, options: .regularExpression) {
-            let m = String(s[r])
-            if let n = m.range(of: #"\d{1,2}"#, options: .regularExpression), var h = Int(m[n]) {
-                if m.hasSuffix("pm") && h < 12 { h += 12 }
-                hour = h
-            }
-            s.replaceSubrange(r, with: " ")
-        } else if let r = s.range(of: #"(\d{1,2})\s*(pm|am)"#, options: .regularExpression) {
-            let m = String(s[r])
-            if let n = m.range(of: #"\d{1,2}"#, options: .regularExpression), var h = Int(m[n]) {
-                if m.hasSuffix("pm") && h < 12 { h += 12 }
-                hour = h
-            }
+            day = cal.date(byAdding: .day, value: add, to: base) ?? day
+            explicitDay = true
             s.replaceSubrange(r, with: " ")
         }
-        // Qo'shimcha so'zlar
-        for w in [" da ", " dan ", " ga ", " at ", " в ", " on ", " kuni ", " soat "] { strip(w) }
-        var title = s.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression)
-        // Asl yozilishini saqlash: birinchi harf katta
-        if let f = title.first { title = f.uppercased() + title.dropFirst() }
+        // Vaqt
+        func ampm(_ h: Int, _ suf: String?) -> Int {
+            guard let suf = suf?.lowercased() else { return h }
+            if suf == "pm" && h < 12 { return h + 12 }
+            if suf == "am" && h == 12 { return 0 }
+            return h
+        }
+        if case let (r, g)? = find(#"\b(\d{1,2})[:.](\d{2})\s*(am|pm)?(\s*(da|ga))?\b"#, in: s), let h = Int(g[0] ?? "") {
+            hour = ampm(h, g[2]); minute = Int(g[1] ?? "") ?? 0
+            s.replaceSubrange(r, with: " ")
+        } else if case let (r, g)? = find(#"\b(soat|at|в)\s+(\d{1,2})\s*(am|pm)?(\s*(da|ga))?\b"#, in: s), let h = Int(g[1] ?? "") {
+            // "soat 3 da" — kunduzgi soat (1–7 → 13–19)
+            hour = g[2] != nil ? ampm(h, g[2]) : ((1...7).contains(h) ? h + 12 : h)
+            s.replaceSubrange(r, with: " ")
+        } else if case let (r, g)? = find(#"\b(\d{1,2})\s*(am|pm)\b"#, in: s), let h = Int(g[0] ?? "") {
+            hour = ampm(h, g[1])
+            s.replaceSubrange(r, with: " ")
+        }
+        // Bog'lovchi so'zlar
+        s = s.replacingOccurrences(of: #"(?i)\b(da|dan|ga|at|в|on|kuni|soat)\b"#, with: " ", options: .regularExpression)
+        var title = s.replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        if let f = title.first, f.isLowercase { title = f.uppercased() + title.dropFirst() }
         guard !title.isEmpty else { return nil }
         guard let h = hour, (0..<24).contains(h), (0..<60).contains(minute) else {
             return Result(title: title, start: day, allDay: true)
         }
         var start = cal.date(bySettingHour: h, minute: minute, second: 0, of: day) ?? day
-        // Bugungi o'tib ketgan vaqt — ertangi kunga
-        if start < now && cal.isDateInToday(start) && !raw.lowercased().contains("bugun") && !raw.lowercased().contains("today") {
-            start = cal.date(byAdding: .day, value: 1, to: start) ?? start
-        }
+        // Kun aytilmagan va vaqt o'tib ketgan — ertaga
+        if !explicitDay && start < now { start = cal.date(byAdding: .day, value: 1, to: start) ?? start }
         return Result(title: title, start: start, allDay: false)
     }
 }
@@ -316,6 +332,7 @@ struct CalendarPopover: View {
         }
         .padding(18)
         .frame(width: 390)
+        .background(Color(hex: 0x17191E))
     }
 
     var monthTitle: String {

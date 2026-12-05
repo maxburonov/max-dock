@@ -23,6 +23,7 @@ struct MenuBarView: View {
         }
         .padding(16)
         .frame(width: 392)
+        .background(Color(hex: 0x17191E))
         .id(lang + (langAuto ? "a" : ""))
     }
 

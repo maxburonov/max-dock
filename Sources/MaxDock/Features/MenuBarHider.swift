@@ -114,6 +114,24 @@ final class MenuBarHider: ObservableObject {
         if e { refreshItems() }
     }
 
+    /// Yangi Max Dock belgisi "doim yashirin" chetiga tushib qolmasin:
+    /// birinchi marta yaratilishidan oldin uni ‹ dan o'ngroqqa (ko'rinadigan qismga) joylaymiz.
+    static func placeNew(_ autosave: String) {
+        let d = UserDefaults.standard
+        let key = "NSStatusItem Preferred Position \(autosave)"
+        guard d.object(forKey: key) == nil, Module.menuBar.isOn else { return }
+        let toggle = d.double(forKey: "NSStatusItem Preferred Position maxdock.mb.toggle")
+        guard toggle > 40 else { return }
+        d.set(toggle - 30, forKey: key)   // o'ngdan o'lchanadi: kichikroq — o'ngroq
+    }
+
+    /// Yashirin ilovaning menyusi ochiq turgan bo'lsa — yig'ilmaymiz
+    private func popupMenuOpen() -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return false }
+        let menuLevel = Int(CGWindowLevelForKey(.popUpMenuWindow))
+        return list.contains { (($0[kCGWindowLayer as String] as? Int) ?? 0) >= menuLevel && (($0[kCGWindowLayer as String] as? Int) ?? 0) < 1000 }
+    }
+
     private func scheduleCollapse() {
         collapseWork?.cancel()
         guard expanded, autoCollapse else { return }
@@ -121,7 +139,7 @@ final class MenuBarHider: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 // Sichqoncha menyu panelida turgan bo'lsa — kutamiz
-                if self.mouseInMenuBar() { self.scheduleCollapse() } else { self.apply(expanded: false) }
+                if self.mouseInMenuBar() || self.popupMenuOpen() { self.scheduleCollapse() } else { self.apply(expanded: false) }
             }
         }
         collapseWork = w

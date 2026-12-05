@@ -53,7 +53,9 @@ final class DisplaysModel: NSObject, ObservableObject, NSPopoverDelegate {
     }
 
     func start() {
-        guard item == nil else { return }
+        // Qayta chaqirilsa (masalan, ruxsat berilgach) — klaviatura kuzatuvini yangilaymiz
+        guard item == nil else { if tap == nil { updateTap() }; return }
+        MenuBarHider.placeNew("maxdock.displays")
         let it = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         it.autosaveName = "maxdock.displays"
         let img = NSImage(systemSymbolName: "sun.max.fill", accessibilityDescription: nil)
@@ -95,6 +97,9 @@ final class DisplaysModel: NSObject, ObservableObject, NSPopoverDelegate {
 
     // MARK: Ekranlar
 
+    private var refreshGen = 0
+
+    /// Avval saqlangan qiymatlar darhol ko'rsatiladi; monitordan haqiqiy qiymat fonda o'qiladi
     func refresh() {
         var services = DDC.externalServices()
         var out: [Screen] = []
@@ -104,16 +109,36 @@ final class DisplaysModel: NSObject, ObservableObject, NSPopoverDelegate {
             let apple = DisplayServicesAPI.canChange(id)
             var sc = Screen(id: id, name: s.localizedName, builtIn: builtIn, apple: apple, ddc: nil,
                             brightness: Double(DisplayServicesAPI.get(id) ?? 0.7), contrast: nil, volume: nil)
-            if !apple && !builtIn, !services.isEmpty {
-                let svc = services.removeFirst()
+            if !apple && !builtIn, let svc = DDC.take(for: id, from: &services) {
                 sc.ddc = svc
-                if let r = DDC.read(svc, vcp: 0x10), r.1 > 0 { sc.brightness = Double(r.0) / Double(r.1) } else { sc.brightness = savedLevel(id, "b") ?? 0.6 }
-                if let r = DDC.read(svc, vcp: 0x12), r.1 > 0 { sc.contrast = Double(r.0) / Double(r.1) } else { sc.contrast = savedLevel(id, "c") ?? 0.75 }
+                sc.brightness = savedLevel(id, "b") ?? 0.6
+                sc.contrast = savedLevel(id, "c") ?? 0.75
                 sc.volume = savedLevel(id, "v") ?? 0.3
             }
             out.append(sc)
         }
         screens = out
+        refreshGen += 1
+        let gen = refreshGen
+        let targets = out.compactMap { s in s.ddc.map { (s.id, $0) } }
+        guard !targets.isEmpty else { return }
+        Task.detached(priority: .userInitiated) {
+            var vals: [(CGDirectDisplayID, Double?, Double?)] = []
+            for (id, svc) in targets {
+                let b = DDC.read(svc, vcp: 0x10).flatMap { $0.1 > 0 ? Double($0.0) / Double($0.1) : nil }
+                let c = DDC.read(svc, vcp: 0x12).flatMap { $0.1 > 0 ? Double($0.0) / Double($0.1) : nil }
+                vals.append((id, b, c))
+            }
+            await MainActor.run {
+                let m = DisplaysModel.shared
+                guard m.refreshGen == gen else { return }
+                for (id, b, c) in vals {
+                    guard let i = m.screens.firstIndex(where: { $0.id == id }) else { continue }
+                    if let b { m.screens[i].brightness = b }
+                    if let c { m.screens[i].contrast = c }
+                }
+            }
+        }
     }
 
     private func savedLevel(_ id: CGDirectDisplayID, _ k: String) -> Double? {
@@ -168,10 +193,11 @@ final class DisplaysModel: NSObject, ObservableObject, NSPopoverDelegate {
 
     func step(_ delta: Double) {
         // Ichki ekran bo'lsa — macOS o'zi boshqaradi; biz faqat tashqilarni
-        for s in screens where !s.builtIn && (s.apple || s.ddc != nil) {
-            setBrightness(s.brightness + delta, for: s.id, propagate: false)
-        }
-        if let s = screens.first(where: { !$0.builtIn && ($0.apple || $0.ddc != nil) }) {
+        // Apple ekranlarini macOS o'zi o'zgartiradi — faqat DDC monitorlar
+        let targets = screens.filter { !$0.builtIn && !$0.apple && $0.ddc != nil }
+        guard !targets.isEmpty else { return }
+        for s in targets { setBrightness(s.brightness + delta, for: s.id, propagate: false) }
+        if let s = screens.first(where: { $0.id == targets[0].id }) {
             Toast.show(T("Yorqinlik", "Brightness", "Яркость"), "\(s.name) — \(Int((s.brightness * 100).rounded()))%",
                        icon: "sun.max.fill", color: Theme.amber, seconds: 1.2)
         }
@@ -254,19 +280,48 @@ enum DDC {
     private static let readI2C: I2CFn? = handle.flatMap { dlsym($0, "IOAVServiceReadI2C") }.map { unsafeBitCast($0, to: I2CFn.self) }
     private static let lock = NSLock()
 
-    /// Tashqi ekranlarning AV xizmatlari (DCPAVServiceProxy, Location = External)
-    static func externalServices() -> [AnyObject] {
+    struct Service {
+        let svc: AnyObject
+        let product: Int?       // EDID ProductID
+        let serial: Int?        // EDID SerialNumber
+    }
+
+    /// Tashqi ekranlarning AV xizmatlari. IORegistry'ni tartib bilan aylanib, har bir
+    /// DCPAVServiceProxy'ni o'zidan oldingi ekran ma'lumotiga (DisplayAttributes) bog'laymiz.
+    static func externalServices() -> [Service] {
         guard let create else { return [] }
         var it: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("DCPAVServiceProxy"), &it) == KERN_SUCCESS else { return [] }
+        let root = IORegistryGetRootEntry(kIOMainPortDefault)
+        guard IORegistryEntryCreateIterator(root, kIOServicePlane, IOOptionBits(kIORegistryIterateRecursively), &it) == KERN_SUCCESS else { return [] }
         defer { IOObjectRelease(it) }
-        var out: [AnyObject] = []
-        while case let s = IOIteratorNext(it), s != 0 {
-            let loc = IORegistryEntryCreateCFProperty(s, "Location" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String
-            if loc == "External", let svc = create(kCFAllocatorDefault, s)?.takeRetainedValue() { out.append(svc) }
-            IOObjectRelease(s)
+        var out: [Service] = []
+        var lastProduct: Int?, lastSerial: Int?
+        while case let e = IOIteratorNext(it), e != 0 {
+            defer { IOObjectRelease(e) }
+            if let attrs = IORegistryEntryCreateCFProperty(e, "DisplayAttributes" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? [String: Any],
+               let p = attrs["ProductAttributes"] as? [String: Any] {
+                lastProduct = p["ProductID"] as? Int
+                lastSerial = p["SerialNumber"] as? Int
+            }
+            var cls = [CChar](repeating: 0, count: 128)
+            IOObjectGetClass(e, &cls)
+            guard String(cString: cls) == "DCPAVServiceProxy" else { continue }
+            let loc = IORegistryEntryCreateCFProperty(e, "Location" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String
+            if loc == "External", let svc = create(kCFAllocatorDefault, e)?.takeRetainedValue() {
+                out.append(Service(svc: svc, product: lastProduct, serial: lastSerial))
+            }
         }
         return out
+    }
+
+    /// Ekranga mos xizmatni EDID bo'yicha tanlaydi (topilmasa — navbatdagisi)
+    static func take(for id: CGDirectDisplayID, from list: inout [Service]) -> AnyObject? {
+        let model = Int(CGDisplayModelNumber(id)), serial = Int(CGDisplaySerialNumber(id))
+        if let i = list.firstIndex(where: { $0.product == model && ($0.serial == nil || serial == 0 || $0.serial == serial) }) {
+            return list.remove(at: i).svc
+        }
+        if let i = list.firstIndex(where: { $0.product == nil }) { return list.remove(at: i).svc }
+        return list.isEmpty ? nil : list.removeFirst().svc
     }
 
     static func write(_ svc: AnyObject, vcp: UInt8, value: UInt16) {
@@ -371,6 +426,7 @@ struct DisplaysPopover: View {
         }
         .padding(16)
         .frame(width: 420)
+        .background(Color(hex: 0x17191E))
     }
 
     func slider(_ icon: String, _ label: String, _ value: Double, set: @escaping (Double) -> Void) -> some View {

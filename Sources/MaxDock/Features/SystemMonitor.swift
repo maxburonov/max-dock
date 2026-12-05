@@ -58,6 +58,7 @@ final class SystemMonitor: NSObject, ObservableObject, NSPopoverDelegate {
 
     func start() {
         guard item == nil else { return }
+        MenuBarHider.placeNew("maxdock.monitor")
         let it = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         it.autosaveName = "maxdock.monitor"
         it.button?.target = self
@@ -88,6 +89,7 @@ final class SystemMonitor: NSObject, ObservableObject, NSPopoverDelegate {
         popover.contentViewController = hc
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
         sampleProcesses()
+        sampleDisks()
     }
 
     // MARK: O'lchash
@@ -97,7 +99,10 @@ final class SystemMonitor: NSObject, ObservableObject, NSPopoverDelegate {
         sampleCPU()
         sampleMemory()
         sampleNetwork()
-        if tick % 5 == 1 { temp = thermal.read(); sampleDisks() }
+        if tick % 5 == 1 {
+            temp = thermal.read()
+            if showDisk || popover.isShown { sampleDisks() }
+        }
         if popover.isShown || alertHighCPU { sampleProcesses() }
         uptime = ProcessInfo.processInfo.systemUptime
         checkAlert()
@@ -155,7 +160,7 @@ final class SystemMonitor: NSObject, ObservableObject, NSPopoverDelegate {
         while let cur = p {
             let ifa = cur.pointee
             if let addr = ifa.ifa_addr, addr.pointee.sa_family == UInt8(AF_LINK), let data = ifa.ifa_data,
-               let name = String(validatingUTF8: ifa.ifa_name), !name.hasPrefix("lo"),
+               let name = String(validatingUTF8: ifa.ifa_name), name.hasPrefix("en"),   // faqat Wi-Fi/Ethernet (VPN ikki marta sanalmasin)
                (ifa.ifa_flags & UInt32(IFF_UP)) != 0 {
                 let d = data.assumingMemoryBound(to: if_data.self).pointee
                 inB += UInt64(d.ifi_ibytes); outB += UInt64(d.ifi_obytes)
@@ -175,17 +180,28 @@ final class SystemMonitor: NSObject, ObservableObject, NSPopoverDelegate {
         prevNet = (inB, outB, now)
     }
 
+    private var diskBusy = false
+
+    /// Fonda: faqat mahalliy disklar (tarmoq disklari osilib qolmasin)
     private func sampleDisks() {
-        let keys: [URLResourceKey] = [.volumeNameKey, .volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey, .volumeIsBrowsableKey]
-        let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
-        var out: [(String, Int64, Int64)] = []
-        for u in urls {
-            guard let v = try? u.resourceValues(forKeys: Set(keys)), v.volumeIsBrowsable != false,
-                  let total = v.volumeTotalCapacity, total > 1_000_000_000 else { continue }
-            let free = v.volumeAvailableCapacityForImportantUsage ?? 0
-            out.append((v.volumeName ?? u.lastPathComponent, free, Int64(total)))
+        guard !diskBusy else { return }
+        diskBusy = true
+        Task.detached(priority: .utility) {
+            let keys: [URLResourceKey] = [.volumeNameKey, .volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey,
+                                          .volumeIsBrowsableKey, .volumeIsLocalKey]
+            let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeIsLocalKey], options: [.skipHiddenVolumes]) ?? []
+            var out: [(name: String, free: Int64, total: Int64)] = []
+            for u in urls {
+                guard (try? u.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true,
+                      let v = try? u.resourceValues(forKeys: Set(keys)), v.volumeIsBrowsable != false,
+                      let total = v.volumeTotalCapacity, total > 1_000_000_000 else { continue }
+                out.append((name: v.volumeName ?? u.lastPathComponent, free: v.volumeAvailableCapacityForImportantUsage ?? 0, total: Int64(total)))
+            }
+            await MainActor.run {
+                SystemMonitor.shared.disks = out
+                SystemMonitor.shared.diskBusy = false
+            }
         }
-        disks = out.map { (name: $0.0, free: $0.1, total: $0.2) }
     }
 
     private func sampleProcesses() {
@@ -331,7 +347,7 @@ struct MonitorPopover: View {
                 Badge(icon: "cpu", color: Theme.green, size: 30)
                 Text(T("Tizim", "System", "Система")).font(.system(size: 17, weight: .bold))
                 Spacer()
-                Text(Host.current().localizedName ?? "Mac").font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1)
+                Text(MacName.value).font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1)
             }
             // Protsessor
             VStack(alignment: .leading, spacing: 8) {
@@ -394,6 +410,7 @@ struct MonitorPopover: View {
         }
         .padding(16)
         .frame(width: 440)
+        .background(Color(hex: 0x17191E))
     }
 
     func label(_ t: String) -> some View {

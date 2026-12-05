@@ -114,8 +114,8 @@ enum HK: String, CaseIterable, Identifiable {
         case .snapRestore: return Hotkey(kVK_Delete, k | o)
         case .altTab: return Hotkey(kVK_Tab, o)
         case .altTabBack: return Hotkey(kVK_Tab, o | s)
-        case .shelf: return Hotkey(kVK_ANSI_J, c | s)
-        case .menuBarShow: return Hotkey(kVK_ANSI_B, c | s)
+        case .shelf: return Hotkey(kVK_ANSI_S, k | o)
+        case .menuBarShow: return Hotkey(kVK_ANSI_B, k | o)
         }
     }
 

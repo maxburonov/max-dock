@@ -12,6 +12,8 @@ final class ShelfModel: ObservableObject {
     static let shared = ShelfModel()
 
     @Published var files: [URL] = []
+    /// Javondan sudrab chiqarilayotgan paytda — o'ziga qaytib tushsa qabul qilmaymiz
+    var draggingOut = false
     @Published var shake: Bool { didSet { UserDefaults.standard.set(shake, forKey: "shelf.shake") } }
     @Published var edge: Bool { didSet { UserDefaults.standard.set(edge, forKey: "shelf.edge") } }
     @Published var clearAfterDrag: Bool { didSet { UserDefaults.standard.set(clearAfterDrag, forKey: "shelf.clear") } }
@@ -219,12 +221,11 @@ struct ShelfView: View {
                             }
                         }.padding(.horizontal, 16)
                     }
-                    // Hammasini birdan sudrab olib ketish
-                    DragOutArea(urls: m.files) { moved in if moved && m.clearAfterDrag { m.clear() } }
                 }
             }
             .frame(height: 150)
             .onDrop(of: [UTType.fileURL], isTargeted: $targeted) { providers in
+                if m.draggingOut { return false }
                 for p in providers {
                     _ = p.loadObject(ofClass: URL.self) { url, _ in
                         if let url { Task { @MainActor in ShelfModel.shared.add([url]) } }
@@ -234,9 +235,18 @@ struct ShelfView: View {
             }
 
             if !m.files.isEmpty {
-                Text(T("Hammasini birdan olib ketiş uçun javondan sudrang", "Drag from the shelf to move them all at once",
-                       "Перетащите с полки, чтобы перенести всё сразу"))
-                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                // Hammasini birdan sudrab olib ketish uchun tutqich
+                HStack(spacing: 10) {
+                    Image(systemName: "hand.draw.fill").font(.system(size: 15))
+                    Text(T("Hammasini birdan olib ketiş uçun şu yerdan sudrang", "Drag from here to move them all at once",
+                           "Тяните отсюда, чтобы перенести всё сразу"))
+                        .font(.system(size: 12.5, weight: .medium))
+                    Spacer()
+                    Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .bold))
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.cardHi))
+                .overlay(DragOutArea(urls: m.files) { moved in if moved && m.clearAfterDrag { m.clear() } })
                 HStack(spacing: 8) {
                     Button { m.airDrop() } label: { Label("AirDrop", systemImage: "airplayaudio") }
                     Button { m.telegram() } label: { Label("Telegram", systemImage: "paperplane.fill") }
@@ -272,6 +282,7 @@ final class DragSourceView: NSView, NSDraggingSource {
     override func mouseDragged(with e: NSEvent) {
         guard let d = downAt, hypot(e.locationInWindow.x - d.x, e.locationInWindow.y - d.y) > 4, !urls.isEmpty else { return }
         downAt = nil
+        ShelfModel.shared.draggingOut = true
         let p = convert(e.locationInWindow, from: nil)
         let items: [NSDraggingItem] = urls.enumerated().map { i, u in
             let it = NSDraggingItem(pasteboardWriter: u as NSURL)
@@ -287,6 +298,7 @@ final class DragSourceView: NSView, NSDraggingSource {
     }
 
     func draggingSession(_ s: NSDraggingSession, endedAt p: NSPoint, operation: NSDragOperation) {
+        ShelfModel.shared.draggingOut = false
         ended(operation != [])
     }
 }

@@ -114,6 +114,7 @@ final class LicenseModel: ObservableObject {
         if payload?.isExpired == true {
             objectWillChange.send()
             error = LicenseModel.message("expired")
+            AppController.shared.licenseChanged()
             recheckIfNeeded(force: true)   // balki muddat uzaytirilgan
         } else {
             recheckIfNeeded()
@@ -130,7 +131,7 @@ final class LicenseModel: ObservableObject {
             req.httpMethod = "POST"
             req.setValue("application/json", forHTTPHeaderField: "content-type")
             let body: [String: String] = ["key": k, "product": LicenseConfig.product, "machine": LicenseCore.machineID,
-                                          "host": ProcessInfo.processInfo.hostName]
+                                          "host": MacName.value]
             req.httpBody = try? JSONSerialization.data(withJSONObject: body)
             do {
                 let (data, _) = try await URLSession.shared.data(for: req)
@@ -274,6 +275,8 @@ struct ActivationView: View {
                    "Needs internet once. Works offline afterwards.",
                    "Интернет нужен один раз. Дальше работает офлайн."))
                 .font(.system(size: 12.5)).foregroundStyle(Theme.muted).padding(.top, 16)
+            Button(T("Max Dockʼdan çiqiş", "Quit Max Dock", "Выйти из Max Dock")) { NSApp.terminate(nil) }
+                .buttonStyle(GhostButtonStyle()).padding(.top, 14)
         }
         .padding(44)
         .frame(width: 560)
