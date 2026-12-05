@@ -321,6 +321,7 @@ struct ModulePage: View {
         case .calendar: CalendarSettings()
         case .displays: DisplaysSettings()
         case .files: FilesSettings()
+        case .youtube: YouTubeSettings()
         }
     }
 }

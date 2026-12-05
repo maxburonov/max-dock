@@ -189,6 +189,7 @@ final class AppController: NSObject, NSPopoverDelegate {
         Module.shelf.isOn ? ShelfModel.shared.start() : ShelfModel.shared.stop()
         Module.calendar.isOn ? CalendarBar.shared.start() : CalendarBar.shared.stop()
         Module.displays.isOn ? DisplaysModel.shared.start() : DisplaysModel.shared.stop()
+        Module.youtube.isOn ? YouTubeWidgets.shared.start() : YouTubeWidgets.shared.stop()
         updateStatusIcon()
     }
 
@@ -238,6 +239,7 @@ final class AppController: NSObject, NSPopoverDelegate {
         case .shelf: ShelfModel.shared.toggle()
         case .menuBarShow: MenuBarHider.shared.revealAll()
         case .files: FinderWindow.toggle()
+        case .youtube: YouTubeWidgets.shared.toggle()
         }
     }
 
