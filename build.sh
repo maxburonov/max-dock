@@ -50,6 +50,7 @@ for s in 16 32 128 256 512; do
   sips -z $d $d Resources/AppIcon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+rm -rf "$APP/Contents/Resources/Templates"; cp -R Resources/Templates "$APP/Contents/Resources/Templates"
 
 strip -x "$APP/Contents/MacOS/MaxDock" || true
 echo "▶ Imzolash ($IDENTITY)…"

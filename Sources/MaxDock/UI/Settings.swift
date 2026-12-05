@@ -320,6 +320,7 @@ struct ModulePage: View {
         case .shelf: ShelfSettings()
         case .calendar: CalendarSettings()
         case .displays: DisplaysSettings()
+        case .files: FilesSettings()
         }
     }
 }

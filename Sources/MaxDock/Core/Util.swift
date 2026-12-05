@@ -68,11 +68,11 @@ enum Paths {
 enum Module: String, CaseIterable, Identifiable {
     case launcher, appKeys, clipboard, snippets, snap, altTab, dockPreview,
          menuBar, monitor, shelf, calendar, displays,
-         ocr, translate, audio, awake, modes, converter, downloads
+         ocr, translate, audio, awake, modes, converter, downloads, files
     var id: String { rawValue }
 
     /// Yangi bo'limlar — sozlamalarda «YANGI» belgisi bilan
-    static let fresh: Set<Module> = [.menuBar, .monitor, .shelf, .calendar, .displays]
+    static let fresh: Set<Module> = [.menuBar, .monitor, .shelf, .calendar, .displays, .files]
 
     var defaultOn: Bool { ![.downloads, .menuBar, .monitor, .calendar, .displays].contains(self) }
 

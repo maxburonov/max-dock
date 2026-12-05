@@ -62,6 +62,7 @@ extension Module {
         case .shelf: return Theme.orange
         case .calendar: return Theme.coral
         case .displays: return Theme.amber
+        case .files: return Theme.sky
         }
     }
 
@@ -86,6 +87,7 @@ extension Module {
         case .shelf: return "tray.full.fill"
         case .calendar: return "calendar"
         case .displays: return "sun.max.fill"
+        case .files: return "folder.fill"
         }
     }
 
@@ -110,6 +112,7 @@ extension Module {
         case .shelf: return T("Fayl javoni", "File shelf", "Полка файлов")
         case .calendar: return T("Kalendar", "Calendar", "Календарь")
         case .displays: return T("Ekran yorqinligi", "Display brightness", "Яркость экранов")
+        case .files: return "Max Finder"
         }
     }
 
@@ -150,6 +153,9 @@ extension Module {
                                  "Дата в строке меню, события обычными словами · вместо Fantastical")
         case .displays: return T("Taşqi monitorlarni ham boşqaradi · Lunar örnini bosadi",
                                  "Controls external monitors too · replaces Lunar", "Управляет и внешними мониторами · вместо Lunar")
+        case .files: return T("Ikki panelli fayl menejeri, tez qidiriş, fleşka yordamçisi · Finder örnini bosadi",
+                              "Dual-pane file manager, instant search, flash-drive helper · replaces Finder",
+                              "Двухпанельный файловый менеджер, быстрый поиск, помощь с флешками · вместо Finder")
         }
     }
 }

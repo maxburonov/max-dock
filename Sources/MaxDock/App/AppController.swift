@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if FinderWindow.isOpen { FinderWindow.show(); return true }
         SettingsWindow.show()
         return true
     }
@@ -57,7 +58,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        ConverterWindow.show(files: urls.filter(\.isFileURL))
+        let local = urls.filter(\.isFileURL)
+        let dirs = local.filter { u in
+            let v = try? u.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            return v?.isDirectory == true && v?.isPackage != true
+        }
+        if let d = dirs.first, Module.files.isOn { FinderWindow.show(path: d); return }
+        ConverterWindow.show(files: local)
     }
 }
 
@@ -219,6 +226,7 @@ final class AppController: NSObject, NSPopoverDelegate {
         case .altTabBack: AltTabController.shared.step(-1)
         case .shelf: ShelfModel.shared.toggle()
         case .menuBarShow: MenuBarHider.shared.revealAll()
+        case .files: FinderWindow.toggle()
         }
     }
 

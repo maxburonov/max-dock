@@ -1,0 +1,334 @@
+import AppKit
+import Combine
+import UniformTypeIdentifiers
+
+// MARK: - Fayl elementi
+
+struct FileItem: Identifiable, Hashable {
+    let url: URL
+    var id: URL { url }
+    let name: String
+    let isDir: Bool
+    let isPackage: Bool
+    let size: Int64?
+    let modified: Date?
+    let kind: String
+    let isHidden: Bool
+    /// Arxiv ichidagi element bo'lsa — arxiv ichidagi yo'li
+    var archivePath: String? = nil
+    var tags: [String] = []
+
+    var isFolderLike: Bool { isDir && !isPackage }
+    var ext: String { url.pathExtension.lowercased() }
+
+    static let keys: [URLResourceKey] = [.isDirectoryKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey,
+                                         .localizedTypeDescriptionKey, .isHiddenKey, .localizedNameKey, .tagNamesKey]
+
+    init(url: URL, name: String, isDir: Bool, isPackage: Bool, size: Int64?, modified: Date?, kind: String, isHidden: Bool, archivePath: String? = nil) {
+        self.url = url; self.name = name; self.isDir = isDir; self.isPackage = isPackage; self.size = size
+        self.modified = modified; self.kind = kind; self.isHidden = isHidden; self.archivePath = archivePath
+    }
+
+    init?(url: URL) {
+        guard let v = try? url.resourceValues(forKeys: Set(FileItem.keys)) else { return nil }
+        let dir = v.isDirectory ?? false
+        // Fayllarda kengaytma doim ko'rinadi (Windows odatidagidek); papkalarda — tizim nomi
+        self.init(url: url, name: dir ? (v.localizedName ?? url.lastPathComponent) : url.lastPathComponent, isDir: dir, isPackage: v.isPackage ?? false,
+                  size: dir ? nil : Int64(v.fileSize ?? 0), modified: v.contentModificationDate,
+                  kind: v.localizedTypeDescription ?? "", isHidden: v.isHidden ?? url.lastPathComponent.hasPrefix("."))
+        self.tags = v.tagNames ?? []
+    }
+}
+
+enum SortKey: String { case name, date, size, kind }
+
+enum FilesPrefs {
+    static var d: UserDefaults { .standard }
+    static var showHidden: Bool { get { d.bool(forKey: "files.hidden") } set { d.set(newValue, forKey: "files.hidden") } }
+    static var folderSizes: Bool { get { d.object(forKey: "files.sizes") as? Bool ?? true } set { d.set(newValue, forKey: "files.sizes") } }
+    static var winKeys: Bool { get { d.bool(forKey: "files.winKeys") } set { d.set(newValue, forKey: "files.winKeys") } }
+    static var cleanDrives: Bool { get { d.object(forKey: "files.cleanDrives") as? Bool ?? true } set { d.set(newValue, forKey: "files.cleanDrives") } }
+    static var dual: Bool { get { d.object(forKey: "files.dual") as? Bool ?? true } set { d.set(newValue, forKey: "files.dual") } }
+    static var preview: Bool { get { d.object(forKey: "files.preview") as? Bool ?? true } set { d.set(newValue, forKey: "files.preview") } }
+}
+
+// MARK: - Papka hajmlari (fonda, keshlanadi)
+
+@MainActor
+final class FolderSizes: ObservableObject {
+    static let shared = FolderSizes()
+    @Published private(set) var version = 0
+    private var cache: [URL: Int64] = [:]
+    private var pending: Set<URL> = []
+    private let queue: OperationQueue = {
+        let q = OperationQueue(); q.maxConcurrentOperationCount = 2; q.qualityOfService = .utility; return q
+    }()
+
+    func size(_ u: URL) -> Int64? { cache[u.standardizedFileURL] }
+
+    func request(_ u: URL) {
+        let u = u.standardizedFileURL
+        guard FilesPrefs.folderSizes, cache[u] == nil, !pending.contains(u) else { return }
+        pending.insert(u)
+        queue.addOperation {
+            let s = FolderSizes.compute(u)
+            DispatchQueue.main.async {
+                self.pending.remove(u)
+                self.cache[u] = s
+                self.version &+= 1
+            }
+        }
+    }
+
+    /// O'zgargan joy va uning ota papkalari qayta hisoblanadi
+    func invalidate(_ u: URL) {
+        var p = u.standardizedFileURL
+        while p.path != "/" {
+            cache[p] = nil
+            p.deleteLastPathComponent()
+        }
+    }
+
+    nonisolated static func compute(_ u: URL) -> Int64 {
+        let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .isRegularFileKey]
+        guard let en = FileManager.default.enumerator(at: u, includingPropertiesForKeys: keys, options: [], errorHandler: { _, _ in true }) else { return 0 }
+        var total: Int64 = 0
+        for case let f as URL in en {
+            guard let v = try? f.resourceValues(forKeys: Set(keys)), v.isRegularFile == true else { continue }
+            total += Int64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0)
+        }
+        return total
+    }
+}
+
+// MARK: - Joylashuv
+
+enum Location: Equatable {
+    case folder(URL)
+    /// Arxiv ichida: arxiv fayli va ichki yo'l ("" — ildiz)
+    case archive(URL, String)
+
+    var title: String {
+        switch self {
+        case .folder(let u): return u.path == "/" ? (FileManager.default.displayName(atPath: "/")) : FileManager.default.displayName(atPath: u.path)
+        case .archive(let a, let p): return p.isEmpty ? a.lastPathComponent : (p as NSString).lastPathComponent
+        }
+    }
+    var folderURL: URL? { if case .folder(let u) = self { return u }; return nil }
+    /// Yo'l bo'laklari: (nom, joylashuv)
+    var crumbs: [(String, Location)] {
+        switch self {
+        case .folder(let u):
+            var out: [(String, Location)] = []
+            var cur = u.standardizedFileURL
+            let vols = Set((FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? []).map { $0.path })
+            while true {
+                out.insert((FileManager.default.displayName(atPath: cur.path), .folder(cur)), at: 0)
+                if cur.path == "/" || vols.contains(cur.path) || cur.path == NSHomeDirectory() { break }
+                cur.deleteLastPathComponent()
+            }
+            return out
+        case .archive(let a, let p):
+            var out = Location.folder(a.deletingLastPathComponent()).crumbs
+            out.append((a.lastPathComponent, .archive(a, "")))
+            var acc = ""
+            for part in p.split(separator: "/") {
+                acc = acc.isEmpty ? String(part) : acc + "/" + part
+                out.append((String(part), .archive(a, acc)))
+            }
+            return out
+        }
+    }
+}
+
+// MARK: - Panel (bitta papka ko'rinishi)
+
+@MainActor
+final class PaneModel: ObservableObject, Identifiable {
+    let id = UUID()
+    @Published private(set) var location: Location
+    @Published private(set) var items: [FileItem] = []
+    @Published var selection: Set<URL> = []
+    @Published var sortKey: SortKey = .name
+    @Published var ascending = true
+    @Published private(set) var loading = false
+    @Published var error: String?
+    /// Ism bo'yicha tez filtr
+    @Published var filter = ""
+    private var back: [Location] = []
+    private var fwd: [Location] = []
+    private var watcher: DispatchSourceFileSystemObject?
+    private var gen = 0
+
+    init(_ loc: Location) { location = loc; reload() }
+
+    var canBack: Bool { !back.isEmpty }
+    var canForward: Bool { !fwd.isEmpty }
+
+    var shown: [FileItem] {
+        let f = filter.trimmingCharacters(in: .whitespaces).lowercased()
+        let base = f.isEmpty ? items : items.filter { $0.name.lowercased().contains(f) }
+        return base.sorted(by: comparator)
+    }
+
+    private func comparator(_ a: FileItem, _ b: FileItem) -> Bool {
+        if a.isFolderLike != b.isFolderLike { return a.isFolderLike }
+        func sz(_ i: FileItem) -> Int64 { i.isDir ? (FolderSizes.shared.size(i.url) ?? -1) : (i.size ?? 0) }
+        let r: Bool
+        switch sortKey {
+        case .name: r = a.name.localizedStandardCompare(b.name) == .orderedAscending
+        case .date: r = (a.modified ?? .distantPast) < (b.modified ?? .distantPast)
+        case .size: r = sz(a) < sz(b)
+        case .kind: r = a.kind.localizedStandardCompare(b.kind) == .orderedAscending
+        }
+        return ascending ? r : !r
+    }
+
+    var selectedItems: [FileItem] { items.filter { selection.contains($0.url) } }
+
+    func go(_ loc: Location, record: Bool = true) {
+        guard loc != location else { reload(); return }
+        if record { back.append(location); fwd.removeAll() }
+        location = loc
+        selection = []
+        filter = ""
+        if case .folder(let u) = loc { FolderFrecency.visit(u) }
+        reload()
+    }
+
+    func goBack() { guard let l = back.popLast() else { return }; fwd.append(location); location = l; selection = []; reload() }
+    func goForward() { guard let l = fwd.popLast() else { return }; back.append(location); location = l; selection = []; reload() }
+
+    func goUp() {
+        switch location {
+        case .folder(let u):
+            guard u.path != "/" else { return }
+            let parent = u.deletingLastPathComponent()
+            go(.folder(parent)); selection = [u]
+        case .archive(let a, let p):
+            if p.isEmpty { go(.folder(a.deletingLastPathComponent())); selection = [a] }
+            else { go(.archive(a, (p as NSString).deletingLastPathComponent)) }
+        }
+    }
+
+    func reload() {
+        gen += 1
+        let g = gen
+        let loc = location
+        let hidden = FilesPrefs.showHidden
+        loading = true
+        error = nil
+        watch()
+        DispatchQueue.global(qos: .userInitiated).async {
+            var out: [FileItem] = []
+            var err: String?
+            switch loc {
+            case .folder(let u):
+                do {
+                    let urls = try FileManager.default.contentsOfDirectory(at: u, includingPropertiesForKeys: FileItem.keys,
+                                                                           options: hidden ? [] : [.skipsHiddenFiles])
+                    out = urls.compactMap { FileItem(url: $0) }
+                } catch {
+                    err = error.localizedDescription
+                }
+            case .archive(let a, let p):
+                if let idx = ArchiveIndex.load(a) { out = idx.children(of: p) } else { err = T("Arxivni öqib bölmadi", "Couldn’t read the archive", "Не удалось прочитать архив") }
+            }
+            DispatchQueue.main.async {
+                guard g == self.gen else { return }
+                self.items = out
+                self.error = err
+                self.loading = false
+                let alive = Set(out.map(\.url))
+                self.selection = self.selection.filter { alive.contains($0) }
+                for i in out where i.isDir && i.archivePath == nil { FolderSizes.shared.request(i.url) }
+            }
+        }
+    }
+
+    /// Papka o'zgarsa — avtomatik yangilanadi
+    private func watch() {
+        watcher?.cancel(); watcher = nil
+        guard case .folder(let u) = location else { return }
+        let fd = open(u.path, O_EVTONLY)
+        guard fd >= 0 else { return }
+        let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete], queue: .main)
+        var pending = false
+        src.setEventHandler { [weak self] in
+            guard !pending else { return }
+            pending = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                pending = false
+                guard let self else { return }
+                FolderSizes.shared.invalidate(u)
+                self.reload()
+            }
+        }
+        src.setCancelHandler { close(fd) }
+        src.resume()
+        watcher = src
+    }
+
+    deinit { watcher?.cancel() }
+}
+
+// MARK: - Tab (ikki panel)
+
+@MainActor
+final class TabModel: ObservableObject, Identifiable {
+    let id = UUID()
+    let left: PaneModel
+    let right: PaneModel
+    @Published var activeRight = false
+    private var bag: [AnyCancellable] = []
+
+    init(left: Location, right: Location) {
+        self.left = PaneModel(left)
+        self.right = PaneModel(right)
+        for p in [self.left, self.right] {
+            p.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }.store(in: &bag)
+        }
+    }
+
+    var active: PaneModel { activeRight && FilesPrefs.dual ? right : left }
+    var other: PaneModel { activeRight ? left : right }
+}
+
+// MARK: - Ko'p kiriladigan papkalar (tez o'tish)
+
+enum FolderFrecency {
+    private static let key = "files.frecency"
+    static func visit(_ u: URL) {
+        var d = UserDefaults.standard.dictionary(forKey: key) as? [String: Double] ?? [:]
+        let now = Date().timeIntervalSince1970
+        d[u.path] = (d[u.path] ?? 0) * 0.98 + 1 + now / 1e12
+        if d.count > 400 { for k in d.sorted(by: { $0.value < $1.value }).prefix(100).map(\.key) { d[k] = nil } }
+        UserDefaults.standard.set(d, forKey: key)
+    }
+    static func top(matching q: String, limit: Int = 6) -> [URL] {
+        let d = UserDefaults.standard.dictionary(forKey: key) as? [String: Double] ?? [:]
+        let q = q.lowercased()
+        return d.filter { k, _ in
+            let name = (k as NSString).lastPathComponent.lowercased()
+            return q.isEmpty || name.hasPrefix(q) || name.contains(q)
+        }
+        .sorted { $0.value > $1.value }.prefix(limit)
+        .map { URL(fileURLWithPath: $0.key) }
+        .filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+}
+
+// MARK: - Formatlash
+
+enum Fmt {
+    static let bytes: ByteCountFormatter = { let f = ByteCountFormatter(); f.countStyle = .file; return f }()
+    static func size(_ b: Int64?) -> String { b.map { bytes.string(fromByteCount: $0) } ?? "—" }
+    static let date: DateFormatter = {
+        let f = DateFormatter(); f.dateStyle = .medium; f.timeStyle = .short; f.doesRelativeDateFormatting = true; return f
+    }()
+    static func date(_ d: Date?) -> String {
+        guard let d else { return "—" }
+        date.locale = Lang.current.locale
+        return date.string(from: d)
+    }
+}
