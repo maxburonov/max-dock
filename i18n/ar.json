@@ -635,5 +635,10 @@
  "subscribers": "مشترك",
  "total": "الإجمالي",
  "updated": "تم التحديث",
- "views · 60 min": "مشاهدات · 60 د"
+ "views · 60 min": "مشاهدات · 60 د",
+ "AUDIO & MAC": "الصوت وMAC",
+ "CLIPBOARD & FILES": "الحافظة والملفات",
+ "LAUNCH": "التشغيل",
+ "WIDGETS": "الويدجت",
+ "WINDOWS": "النوافذ"
 }

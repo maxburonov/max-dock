@@ -54,7 +54,6 @@ struct SettingsView: View {
     var body: some View {
         HStack(spacing: 0) {
             sidebar
-                .padding(10)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     page.environment(\.moduleTick, tick)
@@ -65,29 +64,45 @@ struct SettingsView: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 860, minHeight: 560)
-        .background(
-            LinearGradient(colors: [Color(hex: 0x1A1C22), Color(hex: 0x131418)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-        )
+        .background(Color(hex: 0x16181D).ignoresSafeArea())
         .langDirection()
         .id(lang + (langAuto ? "a" : ""))
     }
 
+    /// Bo'limlar guruhlari (macOS 27 uslubidagi chetdan chetgacha sidebar)
+    static func groups(_ lang: String) -> [(title: String, modules: [Module])] {
+        _ = lang
+        return [
+        (T("IŞGA TUŞIRIŞ", "LAUNCH", "ЗАПУСК"), [.launcher, .appKeys, .snippets, .ocr, .translate]),
+        (T("OYNALAR", "WINDOWS", "ОКНА"), [.snap, .altTab, .dockPreview, .modes]),
+        (T("BUFER VA FAYLLAR", "CLIPBOARD & FILES", "БУФЕР И ФАЙЛЫ"), [.clipboard, .shelf, .files, .downloads, .converter]),
+        (T("OVOZ VA MAC", "AUDIO & MAC", "ЗВУК И MAC"), [.audio, .awake, .displays, .monitor]),
+        (T("VIDJETLAR", "WIDGETS", "ВИДЖЕТЫ"), [.menuBar, .calendar, .youtube]),
+        ]
+    }
+
     var sidebar: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Color.clear.frame(height: 30)   // oyna tugmalari uchun joy
-            ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear.frame(height: 46)   // oyna tugmalari uchun joy
+            ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 1) {
                     row(.general, icon: "gearshape.fill", color: Color(white: 0.45), title: T("Umumiy", "General", "Общие"), module: nil)
-                    ForEach(Module.allCases) { m in
-                        row(.module(m), icon: m.icon, color: m.color, title: m.title, module: m)
+                    // Guruh sarlavhalari til o'zgarganda yangilansin
+                    ForEach(Array(Self.groups(lang).enumerated()), id: \.offset) { _, g in
+                        Text(g.title).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Color(hex: 0x8A90A0))
+                            .padding(.leading, 14).padding(.top, 14).padding(.bottom, 4)
+                        ForEach(g.modules) { m in
+                            row(.module(m), icon: m.icon, color: m.color, title: m.title, module: m)
+                        }
                     }
                 }
+                .padding(.horizontal, 10).padding(.bottom, 14)
             }
         }
-        .padding(.horizontal, 8).padding(.bottom, 8)
         .frame(width: 250)
         .frame(maxHeight: .infinity)
-        .glass(22)
+        .background(Color(hex: 0x1C1E24).ignoresSafeArea())
+        .overlay(alignment: .trailing) { Rectangle().fill(Color.black.opacity(0.45)).frame(width: 1).ignoresSafeArea() }
     }
 
     func row(_ p: SettingsPage, icon: String, color: Color, title: String, module: Module?) -> some View {
@@ -135,8 +150,8 @@ struct SettingsGroup<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { content() }
             .padding(.horizontal, 18).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: 0x22252C)))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.black.opacity(0.30), lineWidth: 1))
     }
 }
 

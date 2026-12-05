@@ -635,5 +635,10 @@
  "subscribers": "登録者",
  "total": "合計",
  "updated": "更新",
- "views · 60 min": "再生 · 60分"
+ "views · 60 min": "再生 · 60分",
+ "AUDIO & MAC": "オーディオとMAC",
+ "CLIPBOARD & FILES": "クリップボードとファイル",
+ "LAUNCH": "起動",
+ "WIDGETS": "ウィジェット",
+ "WINDOWS": "ウィンドウ"
 }

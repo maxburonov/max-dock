@@ -635,5 +635,10 @@
  "subscribers": "订阅者",
  "total": "总计",
  "updated": "已更新",
- "views · 60 min": "播放 · 60 分钟"
+ "views · 60 min": "播放 · 60 分钟",
+ "AUDIO & MAC": "音频与 MAC",
+ "CLIPBOARD & FILES": "剪贴板与文件",
+ "LAUNCH": "启动",
+ "WIDGETS": "小组件",
+ "WINDOWS": "窗口"
 }

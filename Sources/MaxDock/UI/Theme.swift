@@ -206,6 +206,11 @@ struct MaxGlass: ViewModifier {
 extension View {
     func glass(_ radius: CGFloat = 28) -> some View { modifier(MaxGlass(radius: radius)) }
 
+    /// macOS 27 uslubi: tekis rang, oq hoshiyasiz
+    func flatCard(_ pad: CGFloat = 12, radius: CGFloat = 20) -> some View {
+        padding(pad).background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color(hex: 0x292C34)))
+    }
+
     func card(_ pad: CGFloat = 12, radius: CGFloat = 20) -> some View {
         padding(pad)
             .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.card))
@@ -309,9 +314,8 @@ struct Tile<Content: View>: View {
     var body: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(tint.map { $0.opacity(0.28) } ?? Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
+            .padding(.horizontal, 12).padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(tint.map { $0.opacity(0.28) } ?? Color(hex: 0x292C34)))
     }
 }
 
