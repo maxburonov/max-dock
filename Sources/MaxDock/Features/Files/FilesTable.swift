@@ -144,6 +144,7 @@ final class TableRegistry {
 final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate {
     var pane: PaneModel!
     var hooks = TableHooks()
+    private var dropOp: NSDragOperation = []
     var rows: [FileItem] = []
     var syncing = false
     weak var table: FTableView?
@@ -324,10 +325,12 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
         else if mods.contains(.command) { op = .move }
         else { op = sameVolume ? .move : .copy }
         let mask = info.draggingSourceOperationMask
-        if mask.contains(op) { return op }
-        if mask.contains(.copy) { return .copy }
-        if mask.contains(.generic) { return op }
-        return []
+        var result: NSDragOperation = []
+        if mask.contains(op) { result = op }
+        else if mask.contains(.copy) { result = .copy }
+        else if mask.contains(.generic) { result = op }
+        dropOp = result
+        return result
     }
 
     func tableView(_ tv: NSTableView, acceptDrop info: NSDraggingInfo, row: Int, dropOperation dop: NSTableView.DropOperation) -> Bool {
@@ -335,10 +338,7 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
         guard let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else { return false }
         var dest = here
         if dop == .on, row >= 0, row < rows.count, rows[row].isFolderLike, rows[row].archivePath == nil { dest = rows[row].url }
-        let mods = NSEvent.modifierFlags
-        let sameVolume = Volumes.shared.volume(of: urls[0])?.url == Volumes.shared.volume(of: dest)?.url
-        let copy = mods.contains(.option) || (!sameVolume && !mods.contains(.command)) || info.draggingSourceOperationMask == .copy
-        hooks.drop(urls, dest, copy)
+        hooks.drop(urls, dest, dropOp != .move)
         return true
     }
 }

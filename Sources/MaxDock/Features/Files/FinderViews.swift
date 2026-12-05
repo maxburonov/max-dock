@@ -512,8 +512,10 @@ struct PreviewPanel: View {
         let url = it.url
         async let img = FinderPreview.thumbnail(url)
         let meta = await FinderPreview.meta(url, isDir: it.isDir)
+        let im = await img
+        guard !Task.isCancelled, item?.url == url else { return }
         extra = meta
-        image = await img
+        image = im
         if FinderPreview.isAudio(url) {
             let p = await FinderPreview.peaks(url)
             if item?.url == url { peaks = p }

@@ -321,7 +321,9 @@ private final class Worker {
         var res: NSURL?
         do { try fm.trashItem(at: u, resultingItemURL: &res); if let r = res as URL? { undo.trashed.append((u, r)) }; return true }
         catch {
-            do { try fm.removeItem(at: u); return true } catch { fail(u, error.localizedDescription); return false }
+            // Savatchasi yo'q disk (tarmoq va h.k.) — hech qachon o'chirib yubormaymiz
+            fail(u, T("Savatga solib bölmadi — mavjud fayl tegilmadi", "Couldn’t move the existing item to the Trash — left untouched", "Не удалось переместить существующий объект в Корзину — он не тронут"))
+            return false
         }
     }
 
@@ -329,7 +331,12 @@ private final class Worker {
         waitIfPaused()
         guard !ctl.cancelled else { return }
         var isDir: ObjCBool = false
-        guard fm.fileExists(atPath: src.path, isDirectory: &isDir) else { fail(src, T("Topilmadi", "Not found", "Не найден")); return }
+        let isLink = (try? src.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == true
+        if isLink {
+            guard (try? fm.destinationOfSymbolicLink(atPath: src.path)) != nil else { fail(src, T("Topilmadi", "Not found", "Не найден")); return }
+        } else {
+            guard fm.fileExists(atPath: src.path, isDirectory: &isDir) else { fail(src, T("Topilmadi", "Not found", "Не найден")); return }
+        }
         let srcIsPackage = (try? src.resourceValues(forKeys: [.isPackageKey]).isPackage) ?? false
         var tDir: ObjCBool = false
         let exists = fm.fileExists(atPath: target.path, isDirectory: &tDir)
@@ -355,7 +362,17 @@ private final class Worker {
             do { try fm.createDirectory(at: t, withIntermediateDirectories: false) } catch { fail(src, error.localizedDescription); return }
             undo.created.append(t)
             mergeInto(src, t, fresh: true)
-            if move && !ctl.cancelled && errors.allSatisfy({ !$0.url.path.hasPrefix(src.path) }) { try? fm.removeItem(at: src) }
+            if move && !ctl.cancelled && errors.allSatisfy({ !$0.url.path.hasPrefix(src.path) }) {
+                if (try? fm.removeItem(at: src)) != nil {
+                    undo.created.removeAll { $0 == t }
+                    undo.moved.append((src, t))
+                }
+            }
+            return
+        }
+        // Fayl nomi mavjud papka nomi bilan to'qnashsa — papkaga tegmaymiz
+        if exists && tDir.boolValue && !(isDir.boolValue && srcIsPackage) {
+            copyFile(src, FileOps.uniqueURL(target), exists: false)
             return
         }
         copyFile(src, target, exists: exists)
@@ -371,7 +388,7 @@ private final class Worker {
             if !fresh, fm.fileExists(atPath: kt.path, isDirectory: &d), d.boolValue,
                (try? k.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
                 mergeInto(k, kt)
-                if move { try? fm.removeItem(at: k) }
+                if move, !ctl.cancelled, (try? fm.contentsOfDirectory(atPath: k.path))?.isEmpty == true { try? fm.removeItem(at: k) }
                 continue
             }
             process(k, kt, top: false)
@@ -389,7 +406,8 @@ private final class Worker {
         var t = target
         if exists {
             let tv = try? t.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-            let same = Int64(tv?.fileSize ?? -1) == size && abs((tv?.contentModificationDate ?? .distantPast).timeIntervalSince(v?.contentModificationDate ?? .distantFuture)) < 2.5
+            var same = Int64(tv?.fileSize ?? -1) == size && abs((tv?.contentModificationDate ?? .distantPast).timeIntervalSince(v?.contentModificationDate ?? .distantFuture)) < 2.5
+            if same && move { same = fm.contentsEqual(atPath: src.path, andPath: t.path) }
             switch plan.files {
             case .keepNewer, .merge:
                 if same { identical += 1; copied += size; if move { try? fm.removeItem(at: src) }; return }

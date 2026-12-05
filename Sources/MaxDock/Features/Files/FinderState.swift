@@ -33,7 +33,7 @@ final class FinderState: ObservableObject {
 
     @Published var tabs: [TabModel] = []
     @Published var index = 0
-    @Published var palette = false
+    @Published var palette = false { didSet { if !palette { paletteModel.stop() } } }
     @Published var pathEditing: UUID?
     @Published var dualOn: Bool = FilesPrefs.dual { didSet { FilesPrefs.dual = dualOn } }
     @Published var previewOn: Bool = FilesPrefs.preview { didSet { FilesPrefs.preview = previewOn } }
@@ -105,7 +105,8 @@ final class FinderState: ObservableObject {
         guard tabs.indices.contains(i) else { return }
         if tabs.count == 1 { window?.close(); return }
         tabs.remove(at: i)
-        index = min(index, tabs.count - 1)
+        if i < index { index -= 1 }
+        index = max(0, min(index, tabs.count - 1))
         saveTabs()
     }
 
@@ -220,6 +221,7 @@ final class FinderState: ObservableObject {
         guard dualOn, let dest = tab.other.location.folderURL else { NSSound.beep(); return }
         if case .archive(let a, _) = pane.location {
             let inner = pane.selectedItems.compactMap(\.archivePath)
+            guard !inner.isEmpty else { NSSound.beep(); return }
             extract(a, inner, to: dest)
             return
         }
@@ -328,7 +330,7 @@ final class FinderState: ObservableObject {
     }
 
     func applyRename(_ item: FileItem, _ newName: String, in pane: PaneModel) {
-        var name = newName
+        var name = newName.replacingOccurrences(of: "/", with: ":")
         if item.isPackage, !item.url.pathExtension.isEmpty, (name as NSString).pathExtension.isEmpty { name += "." + item.url.pathExtension }
         let dest = item.url.deletingLastPathComponent().appendingPathComponent(FSInfo.isWindowsFS(Volumes.shared.volume(of: item.url)?.fsType ?? "") ? FSInfo.windowsSafe(name) : name)
         if dest != item.url, FileManager.default.fileExists(atPath: dest.path), dest.path.lowercased() != item.url.path.lowercased() {
@@ -432,6 +434,7 @@ final class FinderState: ObservableObject {
     func extractHere() {
         guard case .archive(let a, _) = pane.location else { return }
         let inner = pane.selectedItems.compactMap(\.archivePath)
+        guard !inner.isEmpty else { NSSound.beep(); return }
         let dest = a.deletingLastPathComponent()
         extract(a, inner, to: dest)
     }
@@ -512,6 +515,8 @@ final class FinderState: ObservableObject {
         let cmd = f.contains(.command), shift = f.contains(.shift), opt = f.contains(.option), ctrl = f.contains(.control)
         let code = Int(e.keyCode)
         let editing = w.firstResponder is NSText
+        // Tugmani bosib turish ketma-ket nusxa/ko'chirish ishlarini yaratmasin
+        if e.isARepeat && !editing && ![123, 124, 125, 126, 51, 117].contains(code) { return true }
 
         if palette { return paletteKey(code, cmd: cmd, opt: opt) }
 

@@ -61,7 +61,7 @@ final class Volumes: ObservableObject {
 
     func eject(_ v: VolumeInfo) {
         let u = v.url
-        let clean = FilesPrefs.cleanDrives && FSInfo.isWindowsFS(v.fsType) && v.fsType != "smbfs"
+        let clean = FilesPrefs.cleanDrives && ["msdos", "exfat"].contains(v.fsType)
         DispatchQueue.global(qos: .userInitiated).async {
             if clean { Volumes.cleanJunk(u) }
             var failure: Error?
@@ -89,6 +89,8 @@ final class Volumes: ObservableObject {
         if users.contains(where: { $0.app != nil }) { a.addButton(withTitle: T("Dasturlarni yopib çiqariş", "Quit Apps & Eject", "Закрыть программы и извлечь")) }
         a.addButton(withTitle: T("Majburan çiqariş", "Force Eject", "Извлечь принудительно"))
         a.addButton(withTitle: T("Bekor", "Cancel", "Отмена"))
+        for b in a.buttons { b.keyEquivalent = "" }
+        a.buttons.last?.keyEquivalent = "\r"
         let r = a.runModal()
         let hasQuit = users.contains(where: { $0.app != nil })
         let first = NSApplication.ModalResponse.alertFirstButtonReturn, second = NSApplication.ModalResponse.alertSecondButtonReturn
@@ -137,7 +139,7 @@ final class Volumes: ObservableObject {
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
         let out = Pipe()
-        p.standardOutput = out; p.standardError = Pipe()
+        p.standardOutput = out; p.standardError = FileHandle.nullDevice
         do { try p.run() } catch { return nil }
         let data = out.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()

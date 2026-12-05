@@ -154,7 +154,7 @@ final class PaneModel: ObservableObject, Identifiable {
     @Published private(set) var loading = false
     @Published var error: String?
     /// Ism bo'yicha tez filtr
-    @Published var filter = ""
+    @Published var filter = "" { didSet { if !selection.isEmpty { let vis = Set(shown.map(\.url)); let keep = selection.intersection(vis); if keep != selection { selection = keep } } } }
     private var back: [Location] = []
     private var fwd: [Location] = []
     private var watcher: DispatchSourceFileSystemObject?
@@ -184,7 +184,7 @@ final class PaneModel: ObservableObject, Identifiable {
         return ascending ? r : !r
     }
 
-    var selectedItems: [FileItem] { items.filter { selection.contains($0.url) } }
+    var selectedItems: [FileItem] { shown.filter { selection.contains($0.url) } }
 
     func go(_ loc: Location, record: Bool = true) {
         guard loc != location else { reload(); return }

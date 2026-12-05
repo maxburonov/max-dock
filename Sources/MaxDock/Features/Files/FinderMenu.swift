@@ -140,7 +140,7 @@ extension FinderState {
         if let s = single, s.isFolderLike {
             // papka nomi bo'yicha qidiruv palitrasi
             add(T("Bu papkada qidiriş", "Search in This Folder", "Искать в этой папке"), symbol: "magnifyingglass") { [weak self] in
-                self?.togglePalette("in \(s.name) ")
+                self?.togglePalette("in \(FolderPins.shared.pin(s.url)) ")
             }
         }
         sep()

@@ -102,16 +102,20 @@ final class ArchiveIndex {
     private static func run(_ u: URL, list: Bool, charset: String?, dest: URL? = nil, items: [String] = [], strip: Int = 0) -> String? {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
-        var args = [list ? "-tvf" : "-xf", u.path]
+        var args = [list ? "-tvf" : "-xkf", u.path]   // -k: mavjud fayllar ustiga yozilmaydi
         if let cs = charset { args += ["--options", "hdrcharset=\(cs)"] }
         if let d = dest { args += ["-C", d.path] }
         if strip > 0 { args += ["--strip-components", "\(strip)"] }
-        if !items.isEmpty { args += ["--"] + items }
+        if !items.isEmpty {
+            // bsdtar nomlarni andoza deb o'qiydi: [ ] * ? \ belgilarini himoyalaymiz
+            func esc(_ s: String) -> String { var o = ""; for c in s { if "[]*?\\".contains(c) { o.append("\\") }; o.append(c) }; return o }
+            args += ["--"] + items.map(esc)
+        }
         p.arguments = args
         var env = ProcessInfo.processInfo.environment
         env["LANG"] = "en_US.UTF-8"; env["LC_ALL"] = "en_US.UTF-8"
         p.environment = env
-        let out = Pipe(); p.standardOutput = out; p.standardError = Pipe()
+        let out = Pipe(); p.standardOutput = out; p.standardError = FileHandle.nullDevice
         do { try p.run() } catch { return nil }
         let data = out.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()

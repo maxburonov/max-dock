@@ -86,11 +86,11 @@ enum QueryParser {
             let n = Double(g[1].replacingOccurrences(of: ",", with: ".")) ?? 0
             let u = g[2].lowercased()
             let mult: Double = (u == "gb" || u == "гб") ? 1_073_741_824 : ((u == "mb" || u == "мб") ? 1_048_576 : 1024)
-            q.minSize = Int64(n * mult)
+            q.minSize = Int64(min(n, 1_000_000) * mult)
             q.chips.append(QChip(icon: "arrow.up.right.square", text: T("Hajmi > \(g[1]) \(u.uppercased())", "Size over \(g[1]) \(u.uppercased())", "Размер > \(g[1]) \(u.uppercased())")))
         }
-        if let g = take(#"(?:last|past|oxirgi|последние|за)\s+(\d+)\s*(days?|d|kun\w*|дн\w*|weeks?|hafta\w*|недел\w*|months?|oy\w*|месяц\w*|years?|yil\w*|год\w*|лет)"#, from: &s) {
-            let n = Int(g[1]) ?? 1
+        if let g = take(#"(?:last|past|oxirgi|последние|за)\s+(\d+)\s*(days?|d|kun\w*|дн\w*|weeks?|hafta\w*|недел\w*|months?|oy\w*|месяц\w*|years?|yil\w*|год\w*|лет)\b"#, from: &s) {
+            let n = min(Int(g[1]) ?? 1, 100_000)
             let u = g[2].lowercased()
             let per: Int
             if u.hasPrefix("w") || u.hasPrefix("h") || u.hasPrefix("н") { per = 7 }
@@ -135,8 +135,22 @@ enum QueryParser {
 }
 
 /// «In MAXBRO» — papkani nomi bo'yicha topish
+final class FolderPins: @unchecked Sendable {
+    static let shared = FolderPins()
+    private let lock = NSLock()
+    private var map: [String: URL] = [:]
+    /// Menyudan tanlangan aniq papka — nomi bo'yicha emas, o'zi bo'yicha qidiriladi
+    func pin(_ url: URL) -> String {
+        let key = url.lastPathComponent.lowercased().replacingOccurrences(of: " ", with: "_")
+        lock.lock(); map[key] = url; lock.unlock()
+        return key
+    }
+    func get(_ key: String) -> URL? { lock.lock(); defer { lock.unlock() }; return map[key] }
+}
+
 enum FolderLookup {
     nonisolated static func find(_ name: String) -> URL? {
+        if let p = FolderPins.shared.get(name.lowercased()) { return p }
         let fm = FileManager.default
         let n = name.lowercased()
         var roots: [URL] = [URL(fileURLWithPath: NSHomeDirectory())]
@@ -224,7 +238,8 @@ final class PaletteModel: ObservableObject {
                 let url = FolderLookup.find(name)
                 Task { @MainActor in
                     guard g == self.gen else { return }
-                    self.start(p, scope: url)
+                    if let url { self.start(p, scope: url) }
+                    else { self.stop(); self.results = []; self.searching = false }
                 }
             }
         } else {
@@ -259,9 +274,10 @@ final class PaletteModel: ObservableObject {
         guard let q = query else { return }
         q.disableUpdates()
         var out: [URL] = []
-        let n = min(q.resultCount, 80)
+        let n = min(q.resultCount, 800)
         let lib = NSHomeDirectory() + "/Library/"
         for i in 0..<n {
+            if out.count >= 60 { break }
             guard let it = q.result(at: i) as? NSMetadataItem, let path = it.value(forAttribute: NSMetadataItemPathKey) as? String else { continue }
             if path.hasPrefix(lib) || path.contains("/.") { continue }
             out.append(URL(fileURLWithPath: path))
@@ -273,6 +289,8 @@ final class PaletteModel: ObservableObject {
     }
 
     func stop() {
+        work?.cancel()
+        gen += 1
         query?.stop()
         query = nil
         for o in observers { NotificationCenter.default.removeObserver(o) }
@@ -296,7 +314,8 @@ final class PaletteModel: ObservableObject {
         close(st)
         var isD: ObjCBool = false
         FileManager.default.fileExists(atPath: e.url.path, isDirectory: &isD)
-        if isD.boolValue && !FinderState.browseExts.contains(e.url.pathExtension.lowercased()) && e.url.pathExtension != "app" { st.pane.go(.folder(e.url)) }
+        let pkg = (try? e.url.resourceValues(forKeys: [.isPackageKey]).isPackage) == true
+        if isD.boolValue && !pkg && !FinderState.browseExts.contains(e.url.pathExtension.lowercased()) && e.url.pathExtension != "app" { st.pane.go(.folder(e.url)) }
         else { NSWorkspace.shared.open(e.url) }
     }
 
