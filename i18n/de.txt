@@ -1,0 +1,359 @@
+0|APP
+1|APP-SPRACHE
+2|Bedienungshilfen
+3|Bedienungshilfen-Zugriff nötig
+4|Aktivieren
+5|Max Dock aktivieren
+6|Arbeitsmodus aktivieren
+7|Aktivierung fehlgeschlagen. Bitte später erneut versuchen.
+8|Alle
+9|Kalenderzugriff erlauben
+10|Ruhezustand des Bildschirms erlauben
+11|Schon aufgeräumt
+12|Immer ausgeblendet
+13|Immer sichtbar
+14|App-Kurzbefehle
+15|Zu öffnende Apps
+16|Zu beendende Apps
+17|Apps, Dateien, 25*4, 100 usd…
+18|Apps, Dateien, Rechnen und Währungen in einer Leiste
+19|Archiv
+20|Archive
+21|Audio & Mikrofon
+22|Nach Ihrer Zeitzone
+23|Untere Hälfte
+24|Viertel unten links
+25|Viertel unten rechts
+26|Helligkeit
+27|Helligkeitstasten steuern auch externe Monitore
+28|Integriert
+29|KONVERTIEREN IN
+30|CPU über 90 %
+31|CPU, Speicher, Netzwerk und Temperatur · ersetzt iStat Menus
+32|Kalender
+33|Dieser Dateityp kann nicht konvertiert werden
+34|Text erfassen
+35|Text vom Bildschirm erfassen
+36|Zentrieren
+37|Mittleres Drittel
+38|Kurs der Zentralbank · ↩ kopieren
+39|Alle Bildschirme gemeinsam ändern
+40|Ändert sich mit der Sprache Ihres Mac
+41|Prüfen
+42|Automatisch nach Updates suchen
+43|Prüfen Sie Ihre Internetverbindung
+44|Wird geprüft…
+45|Auswählen
+46|Dateien auswählen…
+47|Ordner wählen
+48|Leeren
+49|Verlauf leeren (Angeheftete behalten)
+50|Ablage nach dem Herausziehen leeren
+51|Klicken Sie auf eine Vorschau, um das Fenster zu öffnen, ✕ zum Schließen. Benötigt Bedienungshilfen und Bildschirmaufnahme.
+52|Zwischenablage-Verlauf
+53|Code
+54|Kontrast
+55|Steuert auch externe Monitore · ersetzt Lunar
+56|Konvertieren
+57|Audio, Video und Bilder konvertieren
+58|Konverter
+59|Kopiert
+60|Kopiert — mit ⌘V einfügen
+61|Kopien aus Passwortmanagern
+62|Kopien aus Passwortmanagern werden nie gespeichert
+63|Kopieren
+64|Kopieren und merken
+65|Text aus Bildern, Videos und PDFs kopieren
+66|Diese Bildschirme konnten nicht gesteuert werden. Prüfen Sie, ob DDC/CI im Monitormenü aktiviert ist.
+67|ZIP konnte nicht erstellt werden
+68|Server nicht erreichbar. Prüfen Sie Ihr Internet und versuchen Sie es erneut.
+69|Speichern fehlgeschlagen
+70|Währungen zum Kurs der Zentralbank
+71|Aktuelle Version: {0}
+72|FESTPLATTE
+73|Datum in der Menüleiste, Termine in einfachen Worten hinzufügen · ersetzt Fantastical
+74|Tag
+75|Standard
+76|Löschmodus
+77|Gerät, Abtastrate und Mikrofon
+78|Nicht verstanden — z. B. „morgen 15 Uhr Studio“
+79|Bei Sonnenuntergang automatisch dimmen
+80|Bildschirmhelligkeit
+81|Bildschirme
+82|Dock-Vorschauen
+83|Dokumente
+84|Nicht ändern
+85|Fertig: {0} Dateien
+86|Wird geladen… {0} %
+87|Downloads
+88|Aus der Ablage ziehen, um alle auf einmal zu verschieben
+89|Dateien hier ablegen
+90|Dateien oder Ordner hier ablegen
+91|Bearbeitung
+92|Noch leer
+93|English
+94|Abend
+95|Alle Fenster, mit Vorschau
+96|Tasten F1/F2 · benötigt Bedienungshilfen
+97|Schnell
+98|Datei
+99|Dateiablage
+100|Dateien, die noch geladen werden (.crdownload, .download, .part), werden nie angefasst.
+101|Dateien über Spotlight; ⌘↩ zeigt im Finder
+102|Findet Apps — auch Initialen: „lp“ → Logic Pro
+103|Systemsprache verwenden
+104|Für Einfügen, Fensteranordnung, Alt-Tab, Dock-Vorschauen, Textbausteine und Übersetzen
+105|Für Fenstervorschauen und Texterfassung
+106|Freier Speicherplatz
+107|Abstand zwischen Fenstern
+108|Allgemein
+109|Erlauben
+110|Bedienungshilfen und Bildschirmaufnahme erlauben
+111|Bedienungshilfen für automatisches Einfügen erlauben
+112|Erlaubt
+113|Hälften, Viertel und Drittel
+114|Ausgeblendet
+115|Nach 5 Sekunden wieder ausblenden
+116|Blendet unnötige Symbole aus · ersetzt Bartender
+117|Verlauf
+118|Hält Dateien kurz fest · ersetzt Dropover
+119|Halten Sie ⌥ und drücken Sie Tab, um alle Fenster zu sehen. ⌥ loslassen zum Wechseln. ⌥W schließt, ⌥M minimiert, ⌥⎋ bricht ab.
+120|Über ein Symbol fahren, um seine Fenster zu sehen
+121|Verzögerung
+122|IN DER MENÜLEISTE
+123|Symbol
+124|Wenn aus, wird jede Kopie gemerkt
+125|Wenn aus, bleiben nur angeheftete Einträge
+126|Ist die App schon vorne, blendet die Taste sie aus.
+127|Ist der Text schon in dieser Sprache, wird ins Englische übersetzt
+128|Bild
+129|Bilder
+130|In {0} Min.
+131|Eingang
+132|Eingang (Mikrofon)
+133|Updates automatisch installieren
+134|Wird installiert — die App startet neu
+135|Sofort
+136|Anzahl der Einträge
+137|Beitreten
+138|Mac wach halten
+139|Nach Neustart behalten
+140|Wach halten
+141|Schlüssel nicht gefunden. Bitte prüfen.
+142|LIZENZ
+143|Starter
+144|Linke Hälfte
+145|Linkes Drittel
+146|Links/rechts Hälfte, Ecken Viertel, oben maximieren
+147|Lizenz aktiv
+148|Wie „Sa. 5. Dez.“
+149|Link
+150|Gekoppelt
+151|Links
+152|SPEICHER
+153|Der Mac bleibt wach, bis Ihr Rendern fertig ist
+154|ZIP erstellen
+155|Rechnen: ↩ kopiert das Ergebnis
+156|Max Dock aktiviert
+157|Max Dock-Einstellungen
+158|Maximieren
+159|Speicher
+160|Menüleiste
+161|Mikro stumm
+162|Mikro an
+163|Mikrofonstatus
+164|Mikrofon
+165|Mikrofon stumm
+166|Mikrofon an
+167|Modus aus
+168|Modus: {0}
+169|Bewegen Sie Max Dock in den Ordner „Programme“ und öffnen Sie es von dort
+170|Installierte .dmg/.pkg nach 7 Tagen in den Papierkorb
+171|Film
+172|Mikrofon stumm / an
+173|Stumm
+174|NETZWERK
+175|NEU
+176|Name
+177|Einmal Internet nötig. Danach funktioniert es offline.
+178|Netzwerkgeschwindigkeit
+179|Nie gespeichert
+180|Neue Dateien kommen in ihre Ordner
+181|Neuer Modus
+182|Neue Version: {0}
+183|Nächstes Fenster
+184|Keine Lizenz
+185|Noch kein Release oder das Repo ist privat
+186|Normal
+187|Nicht steuerbar
+188|Nicht gefunden — nötig für MP3 und WebP: brew install ffmpeg
+189|Noch nichts hier
+190|Heute nichts
+191|Jetzt
+192|AUSGANG
+193|Aus
+194|An
+195|Mit einem Klick Zoom-, Meet- und Telegram-Links beitreten
+196|Nur ⌘⇧C-Kopien merken
+197|Nur das System bleibt wach — Rendern und Downloads laufen weiter
+198|Öffnen
+199|Eine App mit einer Taste öffnen
+200|Bei Anmeldung öffnen
+201|Zwischenablage-Verlauf öffnen
+202|Konverter öffnen
+203|Starter öffnen
+204|Dateiablage öffnen
+205|Ablage öffnen
+206|Sonst wird nur der Schreibtischhintergrund aufgenommen
+207|Ausgang
+208|BERECHTIGUNGEN
+209|VORSCHAU
+210|PROZESSOR
+211|Letztes als reinen Text einfügen
+212|Berechtigung nötig
+213|Anheften
+214|Angeheftet
+215|Tasten drücken…
+216|Kurzbefehl drücken und Bereich wählen — der Text wird kopiert. Latein und Kyrillisch, Russisch, Englisch und Usbekisch (Latein).
+217|Vorheriges Fenster
+218|Prozessor
+219|Schnellkonverter
+220|Beenden
+221|Gemerkt
+222|Merkt sich kopierten Text, Links und Bilder
+223|10 Minuten vorher erinnern
+224|Aus der Ablage entfernen
+225|Ersetzen
+226|Vorherige Größe wiederherstellen
+227|Wiederhergestellt: {0}
+228|Rechte Hälfte
+229|Rechtes Drittel
+230|KURZBEFEHLE
+231|Auch Bilder speichern
+232|Neben dem Original gespeichert
+233|Bildschirmaufnahme
+234|Bildschirmaufnahme-Berechtigung nötig
+235|Google nach „{0}“ durchsuchen
+236|Zwischenablage-Verlauf durchsuchen…
+237|Bitte zuerst Text auswählen
+238|Text auswählen und Kurzbefehl drücken. Nutzt Google Translate (Internet nötig).
+239|Festlegen
+240|Einstellungen
+241|Name des Kurzbefehls (z. B. Nicht stören)
+242|Anzeigen
+243|Alle ausgeblendeten Symbole zeigen
+244|Am Bildschirmrand zeigen
+245|Im Finder zeigen
+246|Wochentag in der Menüleiste zeigen
+247|Beim Überfahren der Menüleiste zeigen
+248|Beim Schütteln einer gezogenen Datei zeigen
+249|Erscheinen beim Klick auf ‹ oder beim Überfahren der Menüleiste
+250|Erscheinen mit ⌥-Klick auf ‹
+251|Mac in Ruhezustand
+252|Langsam
+253|Durch Ziehen an Bildschirmränder anordnen
+254|Textbausteine
+255|Einige Kurzbefehle sind belegt
+256|Jetzt sortieren
+257|Bleiben in der Menüleiste
+258|Studio-Setup mit einem Klick
+259|System
+260|Systemmonitor
+261|TEMPERATUR
+262|HEUTE
+263|TOP-PROZESSE
+264|Telegram nicht gefunden
+265|Zeigt, welche App die Ursache ist
+266|Temperatur
+267|Text
+268|Text kopiert
+269|Text vom Bildschirm
+270|Die App-Datei wurde verändert. Bitte installieren Sie Max Dock über den offiziellen Link neu.
+271|Der Download ist nicht Max Dock — nicht installiert
+272|Der Schlüssel gilt nur für diesen Mac. Sie haben ihn über Telegram erhalten.
+273|Das Menüleistensymbol wird bei Stummschaltung rot
+274|Dieses Gerät kann nicht stummgeschaltet werden
+275|Dieser Schlüssel wurde widerrufen.
+276|Dieser Schlüssel ist abgelaufen. Bitte neuen Schlüssel holen.
+277|Dieser Schlüssel ist bereits auf einem anderen Mac aktiviert.
+278|Dieser Schlüssel gehört zu einer anderen Max-App.
+279|Dafür wird ffmpeg benötigt: „brew install ffmpeg“ ausführen
+280|Zum Verschieben eines Symbols ⌘ halten und es auf die andere Seite von ‹ oder │ ziehen.
+281|Für „Nicht stören“ erstellen Sie in der App Kurzbefehle einen Kurzbefehl „Fokus festlegen“ und tragen hier seinen Namen ein.
+282|Wachhalten umschalten
+283|Obere Hälfte
+284|Viertel oben links
+285|Viertel oben rechts
+286|Übersetzen
+287|Auswahl übersetzen
+288|Auswahl direkt übersetzen
+289|Übersetzen in
+290|Übersetzung fehlgeschlagen — Internet prüfen
+291|Jetzt testen
+292|Bildschirm ausschalten
+293|Ausschalten
+294|Kurzes Wort tippen, vollen Text erhalten
+295|Abkürzung tippen, sie wird automatisch erweitert. Sie können {date}, {time}, {clipboard} verwenden.
+296|In einfachen Worten schreiben — Datum und Uhrzeit werden erkannt
+297|UPDATES
+298|Widerrufen
+299|Lösen
+300|Bis zum Ausschalten
+301|Bis Sie es ausschalten
+302|Aktualisieren
+303|Update verfügbar
+304|Update fehlgeschlagen: {0}
+305|Updates
+306|Version {0}
+307|Video
+308|Lautstärke
+309|Warnen, wenn die CPU über 90 % bleibt
+310|Fensteranordnung
+311|Arbeitsmodi
+312|Funktioniert, wenn an
+313|IHRE REGELN
+314|Nach dem Erteilen der Berechtigungen müssen Sie Max Dock evtl. neu öffnen.
+315|Alles aktuell
+316|ZIP fertig
+317|ganztägig
+318|abbrechen
+319|Zeichen
+320|schließen
+321|frei
+322|minimieren
+323|weiter
+324|unbefristet
+325|jetzt
+326|von {0}
+327|oder im Finder Rechtsklick → Dienste → Max Dock — Convert
+328|zurück
+329|Prozessor
+330|in Warteschlange
+331|an diesen Mac gebunden
+332|morgen 15 Uhr Meeting mit Sardor
+333|bis {0}
+334|{0} T.
+335|{0} Dateien ausgewählt
+336|{0} Dateien sortiert
+337|{0} Dateien · {1}
+338|{0} Std.
+339|Noch {0} Std. {1} Min.
+340|{0} Stunden
+341|{0} Einträge
+342|{0} Min.
+343|Noch {0} Min.
+344|{0} Minuten
+345|{0} Leistungs- · {1} Effizienzkerne
+346|{0} Fenster
+347|Gruppe „Immer ausgeblendet“
+348|Modus „{0}“ an
+349|ℹ︎ MP3 und WebP benötigen ffmpeg (brew install ffmpeg). WAV, M4A, MP4, JPG, PNG gehen ohne.
+350|↩ Einfügen
+351|↩ kopieren
+352|↶ Letztes widerrufen
+353|⇧↩ Reiner Text
+354|✓ Hinzugefügt: {0}
+355|＋ App hinzufügen
+356|＋ Modus hinzufügen
+357|＋ Regel hinzufügen (z. B. „als, logicx → T9/Projects“)
+358|＋ Textbaustein hinzufügen

@@ -1,0 +1,359 @@
+0|UYGULAMA
+1|UYGULAMA DİLİ
+2|Erişilebilirlik
+3|Erişilebilirlik izni gerekli
+4|Etkinleştir
+5|Max Dock'u etkinleştirin
+6|Çalışma modunu aç
+7|Etkinleştirilemedi. Daha sonra tekrar deneyin.
+8|Tümü
+9|Takvim erişimine izin ver
+10|Ekranın uyumasına izin ver
+11|Zaten düzenli
+12|Her zaman gizli
+13|Her zaman görünür
+14|Uygulama kısayolları
+15|Açılacak uygulamalar
+16|Kapatılacak uygulamalar
+17|Uygulamalar, dosyalar, 25*4, 100 usd…
+18|Uygulamalar, dosyalar, hesap ve döviz tek satırda
+19|Arşiv
+20|Arşivler
+21|Ses ve mikrofon
+22|Saat diliminize göre
+23|Alt yarı
+24|Sol alt çeyrek
+25|Sağ alt çeyrek
+26|Parlaklık
+27|Parlaklık tuşları harici monitörleri de kontrol eder
+28|Dahili
+29|DÖNÜŞTÜR
+30|İşlemci %90'ın üzerinde
+31|İşlemci, bellek, ağ ve sıcaklık · iStat Menus yerine
+32|Takvim
+33|Bu dosya türü dönüştürülemiyor
+34|Metni yakala
+35|Ekrandan metin al
+36|Ortala
+37|Orta üçte bir
+38|Merkez Bankası kuru · ↩ kopyala
+39|Tüm ekranları birlikte değiştir
+40|Mac'inizin dili değişince değişir
+41|Denetle
+42|Güncellemeleri otomatik denetle
+43|İnternet bağlantınızı kontrol edin
+44|Denetleniyor…
+45|Seç
+46|Dosya seç…
+47|Klasör seç
+48|Temizle
+49|Geçmişi temizle (sabitlenenler kalır)
+50|Sürükledikten sonra rafı temizle
+51|Pencereyi açmak için önizlemeye, kapatmak için ✕'e tıklayın. Erişilebilirlik ve Ekran Kaydı gerekir.
+52|Pano geçmişi
+53|Kod
+54|Kontrast
+55|Harici monitörleri de kontrol eder · Lunar yerine
+56|Dönüştür
+57|Ses, video ve görüntüleri dönüştür
+58|Dönüştürücü
+59|Kopyalandı
+60|Kopyalandı — yapıştırmak için ⌘V
+61|Parola yöneticilerinden kopyalananlar
+62|Parola yöneticilerinden kopyalananlar asla kaydedilmez
+63|Kopyala
+64|Kopyala ve hatırla
+65|Görüntü, video ve PDF'lerdeki metni kopyala
+66|Bu ekranlar kontrol edilemedi. Monitör menüsünde DDC/CI'nın açık olduğunu kontrol edin.
+67|ZIP oluşturulamadı
+68|Sunucuya ulaşılamadı. İnternetinizi kontrol edip tekrar deneyin.
+69|Kaydedilemedi
+70|Merkez Bankası kuruyla döviz
+71|Geçerli sürüm: {0}
+72|DİSK
+73|Menü çubuğunda tarih, etkinlikleri sade sözcüklerle ekleyin · Fantastical yerine
+74|Gündüz
+75|Varsayılan
+76|Silme modu
+77|Aygıt, örnekleme hızı ve mikrofon
+78|Anlaşılamadı — örn. “yarın 15:00 stüdyo”
+79|Gün batımında otomatik karart
+80|Ekran parlaklığı
+81|Ekranlar
+82|Dock önizlemeleri
+83|Belgeler
+84|Değiştirme
+85|Bitti: {0} dosya
+86|İndiriliyor… %{0}
+87|İndirilenler
+88|Hepsini birden taşımak için raftan sürükleyin
+89|Dosyaları buraya bırakın
+90|Dosya veya klasörleri buraya bırakın
+91|Düzenleme
+92|Şimdilik boş
+93|English
+94|Akşam
+95|Tüm pencereler, önizlemeli
+96|F1/F2 tuşları · Erişilebilirlik gerekir
+97|Hızlı
+98|Dosya
+99|Dosya rafı
+100|Hâlâ inen dosyalara (.crdownload, .download, .part) asla dokunulmaz.
+101|Spotlight ile dosyalar; ⌘↩ Finder'da gösterir
+102|Uygulamaları bulur — baş harfler de çalışır: “lp” → Logic Pro
+103|Sistem dilini izle
+104|Yapıştırma, yerleştirme, Alt-Tab, Dock önizlemeleri, metin parçaları ve çeviri için
+105|Pencere önizlemeleri ve metin yakalama için
+106|Boş disk alanı
+107|Pencereler arası boşluk
+108|Genel
+109|İzin ver
+110|Erişilebilirlik ve Ekran Kaydı izni verin
+111|Otomatik yapıştırma için Erişilebilirlik izni verin
+112|Verildi
+113|Yarılar, çeyrekler ve üçte birler
+114|Gizli
+115|5 saniye sonra yeniden gizle
+116|Gereksiz simgeleri gizler · Bartender yerine
+117|Geçmiş
+118|Dosyaları kısa süre tutar · Dropover yerine
+119|Tüm pencereleri görmek için ⌥'yi basılı tutup Tab'e basın. Geçmek için ⌥'yi bırakın. ⌥W kapatır, ⌥M küçültür, ⌥⎋ iptal eder.
+120|Pencerelerini görmek için simgenin üzerine gelin
+121|Gösterme gecikmesi
+122|MENÜ ÇUBUĞUNDA
+123|Simge
+124|Kapalıysa her kopya hatırlanır
+125|Kapalıysa yalnızca sabitlenenler kalır
+126|Uygulama zaten öndeyse tuş onu gizler.
+127|Metin zaten bu dildeyse İngilizceye çevirir
+128|Görüntü
+129|Görüntüler
+130|{0} dk sonra
+131|Giriş
+132|Giriş (mikrofon)
+133|Güncellemeleri otomatik yükle
+134|Yükleniyor — uygulama yeniden açılacak
+135|Anında
+136|Saklanacak öğe
+137|Katıl
+138|Mac'i uyanık tut
+139|Yeniden başlatmadan sonra da sakla
+140|Uyanık tut
+141|Anahtar bulunamadı. Lütfen kontrol edin.
+142|LİSANS
+143|Başlatıcı
+144|Sol yarı
+145|Sol üçte bir
+146|Sol/sağ yarı, köşeler çeyrek, üst tam ekran
+147|Lisans etkin
+148|“Cmt 5 Ara” gibi
+149|Bağlantı
+150|Bağlı
+151|Bağlantılar
+152|BELLEK
+153|Render bitene kadar Mac uyumaz
+154|ZIP yap
+155|Hesap: ↩ sonucu kopyalar
+156|Max Dock etkinleştirildi
+157|Max Dock ayarları
+158|Tam ekran
+159|Bellek
+160|Menü çubuğu
+161|Mikrofon kapalı
+162|Mikrofon açık
+163|Mikrofon durumu
+164|Mikrofon
+165|Mikrofon kapatıldı
+166|Mikrofon açıldı
+167|Mod kapalı
+168|Mod: {0}
+169|Max Dock'u Uygulamalar klasörüne taşıyıp oradan açın
+170|Yüklenmiş .dmg/.pkg dosyalarını 7 gün sonra Çöp'e taşı
+171|Film
+172|Mikrofonu kapat / aç
+173|Sessiz
+174|AĞ
+175|YENİ
+176|Ad
+177|Bir kez internet gerekir. Sonra çevrimdışı çalışır.
+178|Ağ hızı
+179|Asla kaydedilmez
+180|Yeni dosyalar kendi klasörlerine gider
+181|Yeni mod
+182|Yeni sürüm: {0}
+183|Sonraki pencere
+184|Lisans yok
+185|Henüz sürüm yok veya depo gizli
+186|Normal
+187|Kontrol edilemiyor
+188|Bulunamadı — MP3 ve WebP için gerekli: brew install ffmpeg
+189|Burada henüz bir şey yok
+190|Bugün bir şey yok
+191|Şimdi
+192|ÇIKIŞ
+193|Kapalı
+194|Açık
+195|Zoom, Meet ve Telegram bağlantılarına tek tıkla katılın
+196|Yalnızca ⌘⇧C kopyalarını hatırla
+197|Yalnızca sistem uyanık kalır — render ve indirmeler sürer
+198|Aç
+199|Bir uygulamayı tek tuşla açın
+200|Girişte aç
+201|Pano geçmişini aç
+202|Dönüştürücüyü aç
+203|Başlatıcıyı aç
+204|Dosya rafını aç
+205|Rafı aç
+206|Aksi halde yalnızca duvar kâğıdı yakalanır
+207|Çıkış
+208|İZİNLER
+209|ÖNİZLEME
+210|İŞLEMCİ
+211|Sonuncuyu düz metin olarak yapıştır
+212|İzin gerekli
+213|Sabitle
+214|Sabitlenmiş
+215|Tuşlara basın…
+216|Kısayola basıp bir alan seçin — metin kopyalanır. Latin ve Kiril, Rusça, İngilizce ve Özbekçe (Latin).
+217|Önceki pencere
+218|İşlemci
+219|Hızlı dönüştürücü
+220|Çık
+221|Hatırlandı
+222|Kopyalanan metin, bağlantı ve görüntüleri hatırlar
+223|10 dakika önce hatırlat
+224|Raftan kaldır
+225|Değiştir
+226|Önceki boyuta döndür
+227|Geri yüklendi: {0}
+228|Sağ yarı
+229|Sağ üçte bir
+230|KISAYOLLAR
+231|Görüntüleri de kaydet
+232|Orijinalin yanına kaydedilir
+233|Ekran Kaydı
+234|Ekran Kaydı izni gerekli
+235|Google'da “{0}” ara
+236|Pano geçmişinde ara…
+237|Önce bir metin seçin
+238|Metni seçip kısayola basın. Google Translate kullanır (internet gerekir).
+239|Ayarla
+240|Ayarlar
+241|Kısayol adı (örn. Rahatsız Etme)
+242|Göster
+243|Tüm gizli simgeleri göster
+244|Ekran kenarında göster
+245|Finder'da göster
+246|Menü çubuğunda haftanın gününü göster
+247|Menü çubuğunun üzerine gelince göster
+248|Sürüklenen dosyayı sallayınca göster
+249|‹ simgesine tıklayınca veya menü çubuğunun üzerine gelince görünür
+250|‹ üzerine ⌥-tıklayınca görünür
+251|Mac'i uyut
+252|Yavaş
+253|Ekran kenarlarına sürükleyerek yerleştir
+254|Metin parçaları
+255|Bazı kısayollar kullanımda
+256|Şimdi düzenle
+257|Menü çubuğunda kalır
+258|Tek tıkla stüdyo düzeni
+259|Sistem
+260|Sistem monitörü
+261|SICAKLIK
+262|BUGÜN
+263|EN ÇOK KULLANANLAR
+264|Telegram bulunamadı
+265|Hangi uygulamanın neden olduğunu söyler
+266|Sıcaklık
+267|Metin
+268|Metin kopyalandı
+269|Ekrandan metin
+270|Uygulama dosyası değiştirilmiş. Lütfen Max Dock'u resmi bağlantıdan yeniden yükleyin.
+271|İndirilen dosya Max Dock değil — yüklenmedi
+272|Anahtar yalnızca bu Mac'e bağlanır. Telegram üzerinden aldınız.
+273|Kapatıldığında menü çubuğu simgesi kırmızı olur
+274|Bu aygıt sessize alınamıyor
+275|Bu anahtar iptal edildi.
+276|Bu anahtarın süresi doldu. Lütfen yeni bir anahtar alın.
+277|Bu anahtar zaten başka bir Mac'te etkin.
+278|Bu anahtar başka bir Max uygulaması için.
+279|Bunun için ffmpeg gerekir: “brew install ffmpeg” çalıştırın
+280|Bir simgeyi taşımak için ⌘'yi basılı tutup ‹ veya │'nin diğer tarafına sürükleyin.
+281|Rahatsız Etme'yi açmak için Kestirmeler'de bir “Odak Ayarla” kestirmesi oluşturun ve adını buraya yazın.
+282|Uyanık tutmayı aç/kapat
+283|Üst yarı
+284|Sol üst çeyrek
+285|Sağ üst çeyrek
+286|Çevir
+287|Seçimi çevir
+288|Seçimi yerinde çevir
+289|Hedef dil
+290|Çeviri başarısız — interneti kontrol edin
+291|Şimdi dene
+292|Ekranı kapat
+293|Kapat
+294|Kısa bir sözcük yazın, tam metni alın
+295|Bir kısaltma yazın, otomatik genişler. {date}, {time}, {clipboard} kullanabilirsiniz.
+296|Sade sözcüklerle yazın — tarih ve saat anlaşılır
+297|GÜNCELLEMELER
+298|Geri al
+299|Sabitlemeyi kaldır
+300|Kapatılana kadar
+301|Siz kapatana kadar
+302|Güncelle
+303|Güncelleme var
+304|Güncelleme başarısız: {0}
+305|Güncellemeler
+306|Sürüm {0}
+307|Video
+308|Ses
+309|İşlemci %90'ın üzerinde kalırsa uyar
+310|Pencere yerleştirme
+311|Çalışma modları
+312|Açıkken çalışır
+313|KURALLARINIZ
+314|İzin verdikten sonra Max Dock'u yeniden açmanız gerekebilir.
+315|Güncelsiniz
+316|ZIP hazır
+317|tüm gün
+318|iptal
+319|karakter
+320|kapat
+321|boş
+322|küçült
+323|sonraki
+324|süresiz
+325|şimdi
+326|{0} içinden
+327|veya Finder'da sağ tık → Hizmetler → Max Dock — Convert
+328|önceki
+329|işlemci
+330|sırada
+331|bu Mac'e bağlı
+332|yarın 15:00 Sardor ile toplantı
+333|{0} tarihine kadar
+334|{0} g
+335|{0} dosya seçildi
+336|{0} dosya düzenlendi
+337|{0} dosya · {1}
+338|{0} sa
+339|{0} sa {1} dk kaldı
+340|{0} saat
+341|{0} öğe
+342|{0} dk
+343|{0} dk kaldı
+344|{0} dakika
+345|{0} performans · {1} verimlilik çekirdeği
+346|{0} pencere
+347|“Her zaman gizli” grubu
+348|“{0}” modu açık
+349|ℹ︎ MP3 ve WebP için ffmpeg gerekir (brew install ffmpeg). WAV, M4A, MP4, JPG, PNG onsuz çalışır.
+350|↩ Yapıştır
+351|↩ kopyala
+352|↶ Sonuncuyu geri al
+353|⇧↩ Düz
+354|✓ Eklendi: {0}
+355|＋ Uygulama ekle
+356|＋ Mod ekle
+357|＋ Kural ekle (örn. “als, logicx → T9/Projects”)
+358|＋ Metin parçası ekle

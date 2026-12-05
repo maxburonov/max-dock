@@ -386,9 +386,9 @@ struct ConverterView: View {
                 Badge(icon: "square.and.arrow.down", color: Theme.cyan, size: 40)
                 if model.pending.isEmpty {
                     Text(T("Fayllarni şu yerga taşlang", "Drop files here", "Перетащите файлы сюда")).font(.system(size: 14, weight: .semibold))
-                    Text(T("yoki Finderʼda öng tugma → Xizmatlar → Max Dock — Konvertatsiya",
-                           "or right-click in Finder → Services → Max Dock — Konvertatsiya",
-                           "или в Finder: правый клик → Службы → Max Dock — Konvertatsiya"))
+                    Text(T("yoki Finderʼda öng tugma → Xizmatlar → Max Dock — Convert",
+                           "or right-click in Finder → Services → Max Dock — Convert",
+                           "или в Finder: правый клик → Службы → Max Dock — Convert"))
                         .font(.system(size: 11.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 } else {
                     Text(T("\(model.pending.count) ta fayl tanlandi", "\(model.pending.count) files selected", "Выбрано файлов: \(model.pending.count)"))
