@@ -74,7 +74,7 @@ final class ModesStore: ObservableObject {
         guard let id = active, let m = modes.first(where: { $0.id == id }) else { active = nil; return }
         if m.keepAwake { AwakeModel.shared.stop() }
         active = nil
-        Toast.show(T("Rejim o'chirildi", "Mode off", "Режим выключен"), m.name, icon: "slash.circle", color: Theme.rose, seconds: 1.2)
+        Toast.show(T("Rejim öçirildi", "Mode off", "Режим выключен"), m.name, icon: "slash.circle", color: Theme.rose, seconds: 1.2)
     }
 }
 
@@ -91,7 +91,7 @@ struct ModesSettings: View {
                         Image(systemName: m.icon).foregroundStyle(Theme.rose).frame(width: 22)
                         TextField(T("Nomi", "Name", "Название"), text: $m.name).textFieldStyle(.plain).font(.system(size: 14, weight: .semibold))
                         Spacer()
-                        Button(T("Yoqish", "Activate", "Включить")) { store.activate(m) }.buttonStyle(AccentButtonStyle())
+                        Button(T("Yoqiş", "Activate", "Включить")) { store.activate(m) }.buttonStyle(AccentButtonStyle())
                         Button { editing = editing == m.id ? nil : m.id } label: {
                             Image(systemName: editing == m.id ? "chevron.up" : "slider.horizontal.3")
                         }.buttonStyle(GhostButtonStyle())
@@ -100,7 +100,7 @@ struct ModesSettings: View {
                 }
                 .card(12)
             }
-            Button(T("＋ Rejim qo'shish", "＋ Add mode", "＋ Добавить режим")) {
+            Button(T("＋ Rejim qöşiş", "＋ Add mode", "＋ Добавить режим")) {
                 let m = WorkMode(name: T("Yangi rejim", "New mode", "Новый режим"), icon: "star")
                 store.modes.append(m)
                 editing = m.id
@@ -116,38 +116,38 @@ struct ModesSettings: View {
                     Image(systemName: $0).tag($0)
                 }
             }
-            Picker(T("Audio chiqishi", "Output", "Выход"), selection: m.outputUID) {
-                Text(T("O'zgartirmaslik", "Don't change", "Не менять")).tag(String?.none)
+            Picker(T("Audio çiqişi", "Output", "Выход"), selection: m.outputUID) {
+                Text(T("Özgartirmaslik", "Don't change", "Не менять")).tag(String?.none)
                 ForEach(audio.outputs) { d in Text(d.name).tag(String?.some(d.uid)) }
             }
             Picker("Sample rate", selection: m.sampleRate) {
-                Text(T("O'zgartirmaslik", "Don't change", "Не менять")).tag(Double?.none)
+                Text(T("Özgartirmaslik", "Don't change", "Не менять")).tag(Double?.none)
                 ForEach([44100.0, 48000, 88200, 96000], id: \.self) { r in Text(AudioModel.rateText(r)).tag(Double?.some(r)) }
             }
             Picker(T("Mikrofon", "Input", "Вход"), selection: m.inputUID) {
-                Text(T("O'zgartirmaslik", "Don't change", "Не менять")).tag(String?.none)
+                Text(T("Özgartirmaslik", "Don't change", "Не менять")).tag(String?.none)
                 ForEach(audio.inputs) { d in Text(d.name).tag(String?.some(d.uid)) }
             }
             Picker(T("Mikrofon holati", "Mic state", "Состояние микрофона"), selection: m.micMuted) {
-                Text(T("O'zgartirmaslik", "Don't change", "Не менять")).tag(Bool?.none)
+                Text(T("Özgartirmaslik", "Don't change", "Не менять")).tag(Bool?.none)
                 Text(T("Yoqilgan", "On", "Вкл")).tag(Bool?.some(false))
-                Text(T("O'chirilgan", "Muted", "Выкл")).tag(Bool?.some(true))
+                Text(T("Öçirilgan", "Muted", "Выкл")).tag(Bool?.some(true))
             }
             Toggle(T("Mac uxlamasin", "Keep Mac awake", "Не давать Mac уснуть"), isOn: m.keepAwake).toggleStyle(.switch)
             appList(T("Yopiladigan ilovalar", "Apps to quit", "Закрыть приложения"), ids: m.quitApps, byBundle: true)
-            appList(T("Ochiladigan ilovalar", "Apps to open", "Открыть приложения"), ids: m.openApps, byBundle: false)
+            appList(T("Oçiladigan ilovalar", "Apps to open", "Открыть приложения"), ids: m.openApps, byBundle: false)
             VStack(alignment: .leading, spacing: 4) {
-                TextField(T("Shortcuts buyrug'i (masalan: Bezovta qilmang)", "Shortcut name (e.g. Do Not Disturb)",
+                TextField(T("Shortcuts buyruği (masalan: Bezovta qilmang)", "Shortcut name (e.g. Do Not Disturb)",
                             "Имя команды Быстрых команд (напр. Не беспокоить)"), text: m.shortcut)
                     .textFieldStyle(.roundedBorder)
-                Text(T("«Bezovta qilmang»ni yoqish uchun Shortcuts ilovasida «Set Focus» buyrug'ini yarating va nomini shu yerga yozing.",
+                Text(T("«Bezovta qilmang»ni yoqiş uçun Shortcuts ilovasida «Set Focus» buyruğini yarating va nomini şu yerga yozing.",
                        "To turn on Do Not Disturb, create a “Set Focus” shortcut in the Shortcuts app and type its name here.",
                        "Чтобы включать «Не беспокоить», создайте команду «Set Focus» в Быстрых командах и впишите её имя."))
                     .font(.system(size: 11)).foregroundStyle(Theme.muted)
             }
             HStack {
                 Spacer()
-                Button(T("Rejimni o'chirish", "Delete mode", "Удалить режим")) {
+                Button(T("Rejimni öçiriş", "Delete mode", "Удалить режим")) {
                     let id = m.wrappedValue.id
                     editing = nil
                     DispatchQueue.main.async { store.modes.removeAll { $0.id == id } }

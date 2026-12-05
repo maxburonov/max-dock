@@ -83,6 +83,7 @@ enum HK: String, CaseIterable, Identifiable {
     case snapLeft, snapRight, snapTop, snapBottom, snapMax, snapCenter
     case snapTL, snapTR, snapBL, snapBR, snapThirdL, snapThirdC, snapThirdR, snapRestore
     case altTab, altTabBack
+    case shelf, menuBarShow
 
     var id: String { rawValue }
 
@@ -113,35 +114,39 @@ enum HK: String, CaseIterable, Identifiable {
         case .snapRestore: return Hotkey(kVK_Delete, k | o)
         case .altTab: return Hotkey(kVK_Tab, o)
         case .altTabBack: return Hotkey(kVK_Tab, o | s)
+        case .shelf: return Hotkey(kVK_ANSI_J, c | s)
+        case .menuBarShow: return Hotkey(kVK_ANSI_B, c | s)
         }
     }
 
     var title: String {
         switch self {
-        case .launcher: return T("Ishga tushirgichni ochish", "Open launcher", "Открыть лаунчер")
-        case .clipCopy: return T("Nusxalash va eslab qolish", "Copy and remember", "Копировать и запомнить")
-        case .clipHistory: return T("Bufer tarixini ochish", "Open clipboard history", "Открыть историю буфера")
-        case .clipPlain: return T("Oxirgisini formatsiz joylash", "Paste last as plain text", "Вставить последнее без формата")
-        case .ocr: return T("Ekrandan matn olish", "Capture text from screen", "Текст с экрана")
-        case .translate: return T("Belgilangan matnni tarjima qilish", "Translate selection", "Перевести выделенное")
-        case .mic: return T("Mikrofonni o'chirish / yoqish", "Mute / unmute microphone", "Выкл/вкл микрофон")
-        case .convert: return T("Konvertorni ochish", "Open converter", "Открыть конвертер")
-        case .snapLeft: return T("Chap yarim", "Left half", "Левая половина")
-        case .snapRight: return T("O'ng yarim", "Right half", "Правая половина")
+        case .launcher: return T("Işga tuşirgiçni oçiş", "Open launcher", "Открыть лаунчер")
+        case .clipCopy: return T("Nusxalaş va eslab qoliş", "Copy and remember", "Копировать и запомнить")
+        case .clipHistory: return T("Bufer tarixini oçiş", "Open clipboard history", "Открыть историю буфера")
+        case .clipPlain: return T("Oxirgisini formatsiz joylaş", "Paste last as plain text", "Вставить последнее без формата")
+        case .ocr: return T("Ekrandan matn oliş", "Capture text from screen", "Текст с экрана")
+        case .translate: return T("Belgilangan matnni tarjima qiliş", "Translate selection", "Перевести выделенное")
+        case .mic: return T("Mikrofonni öçiriş / yoqiş", "Mute / unmute microphone", "Выкл/вкл микрофон")
+        case .convert: return T("Konvertorni oçiş", "Open converter", "Открыть конвертер")
+        case .snapLeft: return T("Çap yarim", "Left half", "Левая половина")
+        case .snapRight: return T("Öng yarim", "Right half", "Правая половина")
         case .snapTop: return T("Yuqori yarim", "Top half", "Верхняя половина")
         case .snapBottom: return T("Pastki yarim", "Bottom half", "Нижняя половина")
-        case .snapMax: return T("To'liq ekran", "Maximize", "Развернуть")
+        case .snapMax: return T("Töliq ekran", "Maximize", "Развернуть")
         case .snapCenter: return T("Markazga", "Center", "По центру")
-        case .snapTL: return T("Yuqori chap chorak", "Top-left quarter", "Верхняя левая четверть")
-        case .snapTR: return T("Yuqori o'ng chorak", "Top-right quarter", "Верхняя правая четверть")
-        case .snapBL: return T("Pastki chap chorak", "Bottom-left quarter", "Нижняя левая четверть")
-        case .snapBR: return T("Pastki o'ng chorak", "Bottom-right quarter", "Нижняя правая четверть")
-        case .snapThirdL: return T("Chap uchdan bir", "Left third", "Левая треть")
-        case .snapThirdC: return T("O'rta uchdan bir", "Center third", "Средняя треть")
-        case .snapThirdR: return T("O'ng uchdan bir", "Right third", "Правая треть")
-        case .snapRestore: return T("Oldingi o'lchamga qaytarish", "Restore previous size", "Вернуть прежний размер")
+        case .snapTL: return T("Yuqori çap çorak", "Top-left quarter", "Верхняя левая четверть")
+        case .snapTR: return T("Yuqori öng çorak", "Top-right quarter", "Верхняя правая четверть")
+        case .snapBL: return T("Pastki çap çorak", "Bottom-left quarter", "Нижняя левая четверть")
+        case .snapBR: return T("Pastki öng çorak", "Bottom-right quarter", "Нижняя правая четверть")
+        case .snapThirdL: return T("Çap uçdan bir", "Left third", "Левая треть")
+        case .snapThirdC: return T("Örta uçdan bir", "Center third", "Средняя треть")
+        case .snapThirdR: return T("Öng uçdan bir", "Right third", "Правая треть")
+        case .snapRestore: return T("Oldingi ölçamga qaytariş", "Restore previous size", "Вернуть прежний размер")
         case .altTab: return T("Keyingi oyna", "Next window", "Следующее окно")
         case .altTabBack: return T("Oldingi oyna", "Previous window", "Предыдущее окно")
+        case .shelf: return T("Fayl javonini oçiş", "Open the file shelf", "Открыть полку файлов")
+        case .menuBarShow: return T("Barça yaşirin belgilarni körsatiş", "Show all hidden icons", "Показать все скрытые значки")
         }
     }
 
@@ -154,6 +159,8 @@ enum HK: String, CaseIterable, Identifiable {
         case .mic: return .audio
         case .convert: return .converter
         case .altTab, .altTabBack: return .altTab
+        case .shelf: return .shelf
+        case .menuBarShow: return .menuBar
         default: return .snap
         }
     }

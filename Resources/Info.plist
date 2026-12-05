@@ -16,12 +16,14 @@
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>MaxUpdateRepo</key><string>maxburonov/max-dock</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>Max Dock yangi yuklangan fayllarni papkalarga tartiblaydi.</string>
-    <key>NSAppleEventsUsageDescription</key><string>Max Dock ish rejimlarida ilovalarni ochadi va yopadi.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Max Dock sorts newly downloaded files into folders.</string>
+    <key>NSCalendarsUsageDescription</key><string>Max Dock shows your events in the menu bar and adds new ones.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Max Dock shows your events in the menu bar and adds new ones.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Max Dock opens and closes apps in work modes.</string>
     <key>NSServices</key>
     <array>
         <dict>
-            <key>NSMenuItem</key><dict><key>default</key><string>Max Dock — Konvertatsiya</string></dict>
+            <key>NSMenuItem</key><dict><key>default</key><string>Max Dock — Convert</string></dict>
             <key>NSMessage</key><string>convertFiles</string>
             <key>NSPortName</key><string>Max Dock</string>
             <key>NSRequiredContext</key><dict/>

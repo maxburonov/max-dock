@@ -232,7 +232,7 @@ final class ClipboardStore: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { KeySim.paste() }
         } else {
             Toast.show(T("Nusxalandi — ⌘V bilan joylang", "Copied — press ⌘V to paste", "Скопировано — нажмите ⌘V"),
-                       T("Avtomatik joylash uchun Accessibility ruxsatini bering", "Grant Accessibility for auto-paste",
+                       T("Avtomatik joylaş uçun Accessibility ruxsatini bering", "Grant Accessibility for auto-paste",
                          "Дайте доступ «Универсальный доступ» для автовставки"),
                        icon: "doc.on.clipboard", color: Theme.amber)
         }
@@ -263,7 +263,7 @@ final class ClipboardStore: ObservableObject {
         guard Perms.accessibility else {
             Toast.show(T("Accessibility ruxsati kerak", "Accessibility permission needed", "Нужен доступ к Универсальному доступу"),
                        icon: "lock", color: Theme.amber,
-                       actions: [ToastAction(title: T("Ruxsat berish", "Grant", "Разрешить")) { Perms.askAccessibility() }])
+                       actions: [ToastAction(title: T("Ruxsat beriş", "Grant", "Разрешить")) { Perms.askAccessibility() }])
             return
         }
         let before = NSPasteboard.general.changeCount
@@ -424,7 +424,7 @@ struct ClipboardPanelView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted)
-                    TextField(T("Bufer tarixidan qidirish…", "Search clipboard history…", "Поиск в истории буфера…"),
+                    TextField(T("Bufer tarixidan qidiriş…", "Search clipboard history…", "Поиск в истории буфера…"),
                               text: $state.query)
                         .textFieldStyle(.plain).font(.system(size: 15)).focused($focused)
                         .onChange(of: state.query) { _ in state.selected = 0 }
@@ -445,7 +445,7 @@ struct ClipboardPanelView: View {
                 if list.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "doc.on.clipboard").font(.system(size: 30)).foregroundStyle(Theme.muted)
-                        Text(T("Hali hech narsa yo'q", "Nothing here yet", "Пока пусто")).foregroundStyle(Theme.muted)
+                        Text(T("Hali heç narsa yöq", "Nothing here yet", "Пока пусто")).foregroundStyle(Theme.muted)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollViewReader { proxy in
@@ -563,14 +563,14 @@ struct ClipPreview: View {
                 Text(meta(it)).font(.system(size: 12)).foregroundStyle(Theme.muted)
                 Spacer()
                 HStack(spacing: 8) {
-                    Button(T("↩ Joylash", "↩ Paste", "↩ Вставить")) { ClipboardPanelController.shared.pick(it, plain: false) }
+                    Button(T("↩ Joylaş", "↩ Paste", "↩ Вставить")) { ClipboardPanelController.shared.pick(it, plain: false) }
                         .buttonStyle(AccentButtonStyle())
                     if it.kind != .image && it.kind != .file {
                         Button(T("⇧↩ Formatsiz", "⇧↩ Plain", "⇧↩ Без формата")) { ClipboardPanelController.shared.pick(it, plain: true) }
                             .buttonStyle(GhostButtonStyle())
                     }
                     Button { ClipboardStore.shared.togglePin(it) } label: { Image(systemName: it.pinned ? "pin.slash" : "pin") }
-                        .buttonStyle(GhostButtonStyle()).help(it.pinned ? T("Bo'shatish", "Unpin", "Открепить") : T("Qadash", "Pin", "Закрепить"))
+                        .buttonStyle(GhostButtonStyle()).help(it.pinned ? T("Böşatiş", "Unpin", "Открепить") : T("Qadaş", "Pin", "Закрепить"))
                     Button { ClipboardStore.shared.delete(it) } label: { Image(systemName: "trash") }
                         .buttonStyle(GhostButtonStyle())
                 }

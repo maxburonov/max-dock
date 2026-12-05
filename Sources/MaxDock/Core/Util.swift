@@ -66,11 +66,15 @@ enum Paths {
 
 /// Modul yoqilganmi — "on.<nom>" kaliti.
 enum Module: String, CaseIterable, Identifiable {
-    case launcher, appKeys, clipboard, snippets, snap, altTab, dockPreview, ocr, translate,
-         audio, awake, modes, converter, downloads
+    case launcher, appKeys, clipboard, snippets, snap, altTab, dockPreview,
+         menuBar, monitor, shelf, calendar, displays,
+         ocr, translate, audio, awake, modes, converter, downloads
     var id: String { rawValue }
 
-    var defaultOn: Bool { self != .downloads }
+    /// Yangi bo'limlar — sozlamalarda «YANGI» belgisi bilan
+    static let fresh: Set<Module> = [.menuBar, .monitor, .shelf, .calendar, .displays]
+
+    var defaultOn: Bool { ![.downloads, .menuBar, .monitor, .calendar, .displays].contains(self) }
 
     var isOn: Bool {
         UserDefaults.standard.object(forKey: "on.\(rawValue)") as? Bool ?? defaultOn

@@ -32,7 +32,35 @@ struct ReleaseInfo: Sendable {
 enum ReleaseFetcher {
     enum FetchError: Error { case http(Int), noDMG, bad }
 
+    /// Avval API; u cheklov (403/429) yoki boshqa xato bersa — oddiy sahifa orqali (cheklovsiz)
     static func latest() async throws -> ReleaseInfo {
+        do { return try await viaAPI() }
+        catch FetchError.http(404) { throw FetchError.http(404) }
+        catch FetchError.noDMG { throw FetchError.noDMG }
+        catch { return try await viaRedirect() }
+    }
+
+    /// github.com/<repo>/releases/latest → /releases/tag/vX.Y.Z ga yo'naltiradi. API limitiga kirmaydi.
+    static func viaRedirect() async throws -> ReleaseInfo {
+        guard let url = URL(string: "https://github.com/\(UpdateConfig.repo)/releases/latest") else { throw FetchError.bad }
+        var req = URLRequest(url: url, timeoutInterval: 15)
+        req.httpMethod = "HEAD"
+        req.setValue("MaxDock/\(UpdateConfig.currentVersion)", forHTTPHeaderField: "User-Agent")
+        let (_, resp) = try await URLSession.shared.data(for: req)
+        guard let http = resp as? HTTPURLResponse, http.statusCode == 200, let finalURL = http.url else {
+            throw FetchError.http((resp as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+        let parts = finalURL.path.split(separator: "/")
+        guard let i = parts.lastIndex(of: "tag"), i + 1 < parts.count else { throw FetchError.bad }
+        let tag = String(parts[i + 1])
+        let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+        guard version.first?.isNumber == true,
+              let dl = URL(string: "https://github.com/\(UpdateConfig.repo)/releases/download/\(tag)/MaxDock-\(version).dmg")
+        else { throw FetchError.bad }
+        return ReleaseInfo(version: version, notes: "", dmgURL: dl, size: 0, page: finalURL)
+    }
+
+    static func viaAPI() async throws -> ReleaseInfo {
         guard let url = URL(string: "https://api.github.com/repos/\(UpdateConfig.repo)/releases/latest") else { throw FetchError.bad }
         var req = URLRequest(url: url, timeoutInterval: 15)
         req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -239,12 +267,12 @@ final class AutoUpdater: ObservableObject {
             }
         } catch ReleaseFetcher.FetchError.http(404) {
             if silent { if !isAvailable { state = .idle } } else {
-                state = .failed(T("Hali reliz yo'q yoki repo yopiq", "No release yet, or the repo is private",
+                state = .failed(T("Hali reliz yöq yoki repo yopiq", "No release yet, or the repo is private",
                                   "Релизов пока нет или репозиторий закрыт"))
             }
         } catch {
             if silent { if !isAvailable { state = .idle } } else {
-                state = .failed(T("Internetni tekshiring", "Check your internet connection", "Проверьте интернет"))
+                state = .failed(T("Internetni tekşiring", "Check your internet connection", "Проверьте интернет"))
             }
         }
     }
@@ -252,7 +280,7 @@ final class AutoUpdater: ObservableObject {
     func install() async {
         guard let r = release else { return }
         guard Installer.canSelfUpdate() else {
-            state = .failed(T("Max Dock'ni Applications papkasiga ko'chirib, o'sha yerdan oching",
+            state = .failed(T("Max Dockʼni Applications papkasiga köçirib, öşa yerdan oçing",
                               "Move Max Dock to the Applications folder and open it from there",
                               "Переместите Max Dock в «Программы» и откройте оттуда"))
             return
@@ -273,10 +301,10 @@ final class AutoUpdater: ObservableObject {
             try? FileManager.default.removeItem(at: dmg)
             try Installer.replaceAndRelaunch(with: staged)
         } catch Installer.InstallError.wrongApp {
-            state = .failed(T("Yuklangan fayl Max Dock emas — o'rnatilmadi", "The download isn't Max Dock — not installed",
+            state = .failed(T("Yuklangan fayl Max Dock emas — örnatilmadi", "The download isn't Max Dock — not installed",
                               "Загруженный файл — не Max Dock, установка отменена"))
         } catch {
-            state = .failed(T("Yangilab bo'lmadi: \(error.localizedDescription)", "Update failed: \(error.localizedDescription)",
+            state = .failed(T("Yangilab bölmadi: \(error.localizedDescription)", "Update failed: \(error.localizedDescription)",
                               "Не удалось обновить: \(error.localizedDescription)"))
         }
     }
@@ -303,9 +331,9 @@ struct UpdateCard: View {
             if let r = updater.release, updater.isAvailable, !r.notes.isEmpty {
                 Text(r.notes).font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(6)
             }
-            Toggle(T("Yangilanishlarni avtomatik tekshirish", "Check for updates automatically",
+            Toggle(T("Yangilanişlarni avtomatik tekşiriş", "Check for updates automatically",
                      "Автоматически проверять обновления"), isOn: $updater.autoCheck).toggleStyle(.switch)
-            Toggle(T("Topilsa — o'zi o'rnatsin", "Install updates automatically", "Устанавливать автоматически"),
+            Toggle(T("Topilsa — özi örnatsin", "Install updates automatically", "Устанавливать автоматически"),
                    isOn: $updater.autoInstall).toggleStyle(.switch).disabled(!updater.autoCheck)
         }
         .card(16)
@@ -313,12 +341,12 @@ struct UpdateCard: View {
 
     var title: String {
         switch updater.state {
-        case .idle: return T("Yangilanish", "Updates", "Обновления")
-        case .checking: return T("Tekshirilmoqda…", "Checking…", "Проверка…")
-        case .upToDate: return T("Eng yangi versiya o'rnatilgan", "You're up to date", "Установлена последняя версия")
+        case .idle: return T("Yangilaniş", "Updates", "Обновления")
+        case .checking: return T("Tekşirilmoqda…", "Checking…", "Проверка…")
+        case .upToDate: return T("Eng yangi versiya örnatilgan", "You're up to date", "Установлена последняя версия")
         case .available(let v): return T("Yangi versiya: \(v)", "New version: \(v)", "Новая версия: \(v)")
         case .downloading(let p): return T("Yuklanmoqda… \(Int(p * 100))%", "Downloading… \(Int(p * 100))%", "Загрузка… \(Int(p * 100))%")
-        case .installing: return T("O'rnatilmoqda — ilova qayta ochiladi", "Installing — the app will relaunch", "Установка — приложение перезапустится")
+        case .installing: return T("Örnatilmoqda — ilova qayta oçiladi", "Installing — the app will relaunch", "Установка — приложение перезапустится")
         case .failed(let m): return m
         }
     }
@@ -326,12 +354,12 @@ struct UpdateCard: View {
     @ViewBuilder var action: some View {
         switch updater.state {
         case .available:
-            Button(T("Yangilash", "Update", "Обновить")) { Task { await updater.install() } }
+            Button(T("Yangilaş", "Update", "Обновить")) { Task { await updater.install() } }
                 .buttonStyle(AccentButtonStyle())
         case .checking, .downloading, .installing:
             ProgressView().controlSize(.small)
         default:
-            Button(T("Tekshirish", "Check", "Проверить")) { Task { await updater.check() } }
+            Button(T("Tekşiriş", "Check", "Проверить")) { Task { await updater.check() } }
                 .buttonStyle(GhostButtonStyle())
         }
     }

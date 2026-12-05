@@ -21,11 +21,18 @@ enum Theme {
     static let sand = c(0xB7894F)         // Ilova tugmalari
     static let lightBlue = c(0x60A5FA)    // Tarjima
     static let toggle = c(0x30D158)       // macOS yashil tugma
+    static let slate = c(0x475569)        // Menyu paneli
+    static let violet = c(0x8B5CF6)       // Litsenziya
 
+    // Tiniq, xiralashtirishsiz yuzalar
     static let panel = c(0x1C1E24)
-    static let card = Color.white.opacity(0.07)
+    static let panelTop = c(0x23262E)
+    static let panelBottom = c(0x1B1D23)
+    static let card = c(0x2A2D36)
+    static let cardHi = c(0x3A3E4A)
     static let stroke = Color.white.opacity(0.12)
-    static let muted = Color.white.opacity(0.6)
+    /// Ikkilamchi matn — xira emas, deyarli oq
+    static let muted = Color.white.opacity(0.88)
 
     /// Rangli fon ustidagi matn
     static let onAccent = Color.white
@@ -50,6 +57,11 @@ extension Module {
         case .modes: return Theme.rose
         case .converter: return Theme.cyan
         case .downloads: return Theme.lime
+        case .menuBar: return Theme.slate
+        case .monitor: return Theme.green
+        case .shelf: return Theme.orange
+        case .calendar: return Theme.coral
+        case .displays: return Theme.amber
         }
     }
 
@@ -69,25 +81,35 @@ extension Module {
         case .modes: return "slider.horizontal.3"
         case .converter: return "arrow.triangle.2.circlepath"
         case .downloads: return "arrow.down.doc"
+        case .menuBar: return "menubar.rectangle"
+        case .monitor: return "cpu"
+        case .shelf: return "tray.full.fill"
+        case .calendar: return "calendar"
+        case .displays: return "sun.max.fill"
         }
     }
 
     var title: String {
         switch self {
-        case .launcher: return T("Ishga tushirgich", "Launcher", "Лаунчер")
+        case .launcher: return T("Işga tuşirgiç", "Launcher", "Лаунчер")
         case .appKeys: return T("Ilova tugmalari", "App shortcuts", "Горячие клавиши приложений")
         case .clipboard: return T("Bufer tarixi", "Clipboard history", "История буфера")
-        case .snippets: return T("Shablonlar", "Snippets", "Шаблоны")
-        case .snap: return T("Oyna joylash", "Window snapping", "Раскладка окон")
+        case .snippets: return T("Şablonlar", "Snippets", "Шаблоны")
+        case .snap: return T("Oyna joylaş", "Window snapping", "Раскладка окон")
         case .altTab: return "Alt-Tab"
-        case .dockPreview: return T("Dock ko'rinishlari", "Dock previews", "Превью в Dock")
+        case .dockPreview: return T("Dock körinişlari", "Dock previews", "Превью в Dock")
         case .ocr: return T("Ekrandan matn", "Text from screen", "Текст с экрана")
         case .translate: return T("Tarjima", "Translate", "Перевод")
         case .audio: return T("Audio va mikrofon", "Audio & mic", "Звук и микрофон")
-        case .awake: return T("Uyg'oq rejim", "Keep awake", "Не спать")
-        case .modes: return T("Ish rejimlari", "Work modes", "Рабочие режимы")
+        case .awake: return T("Uyğoq rejim", "Keep awake", "Не спать")
+        case .modes: return T("Iş rejimlari", "Work modes", "Рабочие режимы")
         case .converter: return T("Konvertor", "Converter", "Конвертер")
         case .downloads: return T("Yuklanmalar", "Downloads", "Загрузки")
+        case .menuBar: return T("Menyu paneli", "Menu bar", "Строка меню")
+        case .monitor: return T("Tizim monitori", "System monitor", "Монитор системы")
+        case .shelf: return T("Fayl javoni", "File shelf", "Полка файлов")
+        case .calendar: return T("Kalendar", "Calendar", "Календарь")
+        case .displays: return T("Ekran yorqinligi", "Display brightness", "Яркость экранов")
         }
     }
 
@@ -95,28 +117,39 @@ extension Module {
         switch self {
         case .launcher: return T("Ilova, fayl, hisob-kitob va valyuta — bitta qatordan",
                                  "Apps, files, math and currency from one bar", "Приложения, файлы, расчёты и валюта в одной строке")
-        case .appKeys: return T("Ilovani bitta tugma bilan ochish", "Open an app with one key", "Открывать приложение одной клавишей")
+        case .appKeys: return T("Ilovani bitta tugma bilan oçiş", "Open an app with one key", "Открывать приложение одной клавишей")
         case .clipboard: return T("Nusxa olingan matn, havola va rasmlarni eslab qoladi",
                                   "Remembers copied text, links and images", "Запоминает скопированный текст, ссылки и картинки")
-        case .snippets: return T("Qisqa so'z yozilsa — to'liq matnga aylanadi",
+        case .snippets: return T("Qisqa söz yozilsa — töliq matnga aylanadi",
                                  "Type a short word, get the full text", "Короткое слово превращается в полный текст")
-        case .snap: return T("Oynani yarim, chorak yoki uchdan birga joylash",
+        case .snap: return T("Oynani yarim, çorak yoki uçdan birga joylaş",
                              "Halves, quarters and thirds", "Половины, четверти и трети")
-        case .altTab: return T("Barcha oynalar rasm bilan", "Every window, with previews", "Все окна с превью")
-        case .dockPreview: return T("Belgiga sichqoncha olib borilsa oynalar ko'rinadi",
+        case .altTab: return T("Barça oynalar rasm bilan", "Every window, with previews", "Все окна с превью")
+        case .dockPreview: return T("Belgiga siçqonça olib borilsa oynalar körinadi",
                                     "Hover an icon to see its windows", "Наведите на значок — увидите окна")
-        case .ocr: return T("Rasm, video, PDF'dagi matnni nusxalash", "Copy text from images, video, PDFs",
+        case .ocr: return T("Rasm, video, PDFʼdagi matnni nusxalaş", "Copy text from images, video, PDFs",
                             "Копировать текст с картинок, видео, PDF")
-        case .translate: return T("Belgilangan matn o'sha joyda tarjima bo'ladi", "Translate the selection in place",
+        case .translate: return T("Belgilangan matn öşa joyda tarjima böladi", "Translate the selection in place",
                                   "Перевод выделенного на месте")
         case .audio: return T("Qurilma, sample rate va mikrofon", "Device, sample rate and mic", "Устройство, частота и микрофон")
-        case .awake: return T("Render tugaguncha Mac uxlamaydi", "Mac stays awake until your render ends",
+        case .awake: return T("Render tugagunça Mac uxlamaydi", "Mac stays awake until your render ends",
                               "Mac не уснёт, пока идёт рендер")
-        case .modes: return T("Bir bosishda studiya sozlamalari", "Studio setup in one click", "Настройка студии в один клик")
-        case .converter: return T("Audio, video va rasmlarni o'girish", "Convert audio, video and images",
+        case .modes: return T("Bir bosişda studiya sozlamalari", "Studio setup in one click", "Настройка студии в один клик")
+        case .converter: return T("Audio, video va rasmlarni ögiriş", "Convert audio, video and images",
                                   "Конвертация аудио, видео и картинок")
-        case .downloads: return T("Yangi fayllar o'z papkasiga ko'chadi", "New files go to their folders",
+        case .downloads: return T("Yangi fayllar öz papkasiga köçadi", "New files go to their folders",
                                   "Новые файлы раскладываются по папкам")
+        case .menuBar: return T("Keraksiz belgilarni yaşiriş · Bartender örnini bosadi",
+                                "Hide the icons you don't need · replaces Bartender", "Скрывает лишние значки · вместо Bartender")
+        case .monitor: return T("Protsessor, xotira, tarmoq va harorat · iStat Menus örnini bosadi",
+                                "CPU, memory, network and temperature · replaces iStat Menus", "Процессор, память, сеть и температура · вместо iStat Menus")
+        case .shelf: return T("Fayllarni vaqtinça uşlab turiş · Dropover örnini bosadi",
+                              "Hold files for a moment · replaces Dropover", "Временно держит файлы · вместо Dropover")
+        case .calendar: return T("Sana menyu panelida, özbekça yozib uçraşuv qöşiş · Fantastical örnini bosadi",
+                                 "Date in the menu bar, add events in plain words · replaces Fantastical",
+                                 "Дата в строке меню, события обычными словами · вместо Fantastical")
+        case .displays: return T("Taşqi monitorlarni ham boşqaradi · Lunar örnini bosadi",
+                                 "Controls external monitors too · replaces Lunar", "Управляет и внешними мониторами · вместо Lunar")
         }
     }
 }
@@ -138,20 +171,14 @@ struct VisualEffect: NSViewRepresentable {
     func updateNSView(_ v: NSVisualEffectView, context: Context) { v.material = material }
 }
 
-/// Shisha qatlam: xira fon + yengil oq yorug'lik + nozik yorug' qirra
+/// Panel foni: to'q, aniq qirrali, xiralashtirishsiz (orqadagi narsa ko'rinmaydi)
 struct GlassBackground: View {
     var radius: CGFloat = 28
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        ZStack {
-            VisualEffect(material: .hudWindow)
-            LinearGradient(colors: [Color(white: 0.16).opacity(0.55), Color(white: 0.08).opacity(0.62)],
-                           startPoint: .top, endPoint: .bottom)
-            LinearGradient(colors: [Color.white.opacity(0.10), Color.white.opacity(0.02)], startPoint: .top, endPoint: .bottom)
-        }
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.38), Color.white.opacity(0.10), Color.white.opacity(0.16)],
-                                                   startPoint: .top, endPoint: .bottom), lineWidth: 0.8))
+        LinearGradient(colors: [Theme.panelTop, Theme.panelBottom], startPoint: .top, endPoint: .bottom)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
     }
 }
 
@@ -170,7 +197,7 @@ extension View {
     func card(_ pad: CGFloat = 12, radius: CGFloat = 20) -> some View {
         padding(pad)
             .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
     }
 }
 
@@ -205,8 +232,8 @@ struct Kbd: View {
         Text(text)
             .font(.system(size: 11, weight: .medium, design: .monospaced))
             .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.white.opacity(0.12)))
-            .foregroundStyle(.white.opacity(0.85))
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.cardHi))
+            .foregroundStyle(.white)
     }
 }
 
@@ -240,9 +267,9 @@ struct GhostButtonStyle: ButtonStyle {
             .font(.system(size: 12.5, weight: .medium))
             .lineLimit(1)
             .padding(.horizontal, 14).padding(.vertical, 7)
-            .background(Capsule().fill(Color.white.opacity(configuration.isPressed ? 0.18 : 0.10)))
+            .background(Capsule().fill(configuration.isPressed ? Color(white: 0.30) : Theme.cardHi))
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
-            .foregroundStyle(.white.opacity(0.92))
+            .foregroundStyle(.white)
             .fixedSize()
     }
 }
@@ -258,9 +285,9 @@ struct Chip: View {
             .lineLimit(1)
             .padding(.horizontal, 13).padding(.vertical, 6)
             .frame(maxWidth: fill ? .infinity : nil)
-            .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.10)))
+            .background(Capsule().fill(on ? Color.white : Theme.cardHi))
             .overlay(Capsule().strokeBorder(Color.white.opacity(on ? 0 : 0.16), lineWidth: 0.5))
-            .foregroundStyle(on ? Theme.ink : .white.opacity(0.9))
+            .foregroundStyle(on ? Theme.ink : .white)
     }
 }
 
@@ -271,7 +298,11 @@ struct Tile<Content: View>: View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill((tint ?? Color.white).opacity(tint == nil ? 0.07 : 0.20)))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(tint.map { $0.opacity(0.28) } ?? Theme.card))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
     }
+}
+
+extension Color {
+    init(hex: UInt32) { self.init(nsColor: NSColor(hex: hex)) }
 }

@@ -125,7 +125,7 @@ struct SnippetsSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(T("Qisqartmani yozing — u avtomatik to'liq matnga almashadi. {date}, {time}, {clipboard} ishlatish mumkin.",
+            Text(T("Qisqartmani yozing — u avtomatik töliq matnga almaşadi. {date}, {time}, {clipboard} işlatiş mumkin.",
                    "Type an abbreviation and it expands automatically. You can use {date}, {time}, {clipboard}.",
                    "Наберите сокращение — оно развернётся в текст. Можно {date}, {time}, {clipboard}."))
                 .font(.system(size: 12)).foregroundStyle(Theme.muted)
@@ -139,7 +139,7 @@ struct SnippetsSettings: View {
                         .buttonStyle(.plain).foregroundStyle(Theme.muted)
                 }
             }
-            Button(T("＋ Shablon qo'shish", "＋ Add snippet", "＋ Добавить шаблон")) {
+            Button(T("＋ Şablon qöşiş", "＋ Add snippet", "＋ Добавить шаблон")) {
                 store.snippets.append(Snippet(abbr: ";", text: ""))
             }.buttonStyle(GhostButtonStyle())
         }

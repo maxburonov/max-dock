@@ -53,7 +53,7 @@ final class SnapController {
         guard Perms.accessibility else {
             Toast.show(T("Accessibility ruxsati kerak", "Accessibility permission needed", "Нужен Универсальный доступ"),
                        icon: "lock", color: Theme.green,
-                       actions: [ToastAction(title: T("Ruxsat berish", "Grant", "Разрешить")) { Perms.askAccessibility() }])
+                       actions: [ToastAction(title: T("Ruxsat beriş", "Grant", "Разрешить")) { Perms.askAccessibility() }])
             return
         }
         guard let win = AX.focusedWindow(), let cur = AX.frame(win) else { return }
