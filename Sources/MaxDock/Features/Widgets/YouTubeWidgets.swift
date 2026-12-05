@@ -19,6 +19,13 @@ final class WidgetPanel: NSPanel {
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    /// SwiftUI ichidagi kontent sichqoncha bosishini ushlab oladi, shuning uchun
+    /// oynani suriş uchun chap tugma bosilishini o'zimiz olib, oynani sudraymiz
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown { performDrag(with: event); return }
+        super.sendEvent(event)
+    }
 }
 
 enum YTSize {
