@@ -212,8 +212,8 @@ final class DownloadsSorter: ObservableObject {
             : T("\(moved.count) ta fayl tartiblandi", "\(moved.count) files sorted", "Разложено файлов: \(moved.count)")
         Toast.show(title, "Max Dock", icon: "arrow.down.doc.fill", color: Theme.lime,
                    actions: [
-                       ToastAction(title: T("Ochish", "Open", "Открыть")) { NSWorkspace.shared.activateFileViewerSelecting(moved.map { $0.1 }) },
-                       ToastAction(title: T("Qaytarish", "Undo", "Отменить")) { DownloadsSorter.shared.undo(batch) },
+                       ToastAction(title: T("Oçiş", "Open", "Открыть")) { NSWorkspace.shared.activateFileViewerSelecting(moved.map { $0.1 }) },
+                       ToastAction(title: T("Qaytariş", "Undo", "Отменить")) { DownloadsSorter.shared.undo(batch) },
                    ])
     }
 
@@ -281,7 +281,7 @@ struct DownloadsSettings: View {
                     Image(systemName: "arrow.right").foregroundStyle(Theme.muted)
                     Text(r.dest.isEmpty ? T("Papka tanlang", "Choose folder", "Выберите папку") : (r.dest as NSString).abbreviatingWithTildeInPath)
                         .lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
-                    Button(T("Tanlash", "Choose", "Выбрать")) {
+                    Button(T("Tanlaş", "Choose", "Выбрать")) {
                         let p = NSOpenPanel()
                         p.canChooseDirectories = true
                         p.canChooseFiles = false
@@ -294,20 +294,20 @@ struct DownloadsSettings: View {
                     }.buttonStyle(.plain).foregroundStyle(Theme.muted)
                 }
             }
-            Button(T("＋ Qoida qo'shish (masalan «als, logicx → T9/Loyihalar»)", "＋ Add rule (e.g. “als, logicx → T9/Projects”)",
+            Button(T("＋ Qoida qöşiş (masalan «als, logicx → T9/Loyihalar»)", "＋ Add rule (e.g. “als, logicx → T9/Projects”)",
                      "＋ Добавить правило")) {
                 s.rules.append(SortRule(exts: "", dest: ""))
             }.buttonStyle(GhostButtonStyle())
-            Toggle(T("O'rnatilgan .dmg/.pkg'larni 7 kundan keyin Savatga", "Move installed .dmg/.pkg to Trash after 7 days",
+            Toggle(T("Örnatilgan .dmg/.pkgʼlarni 7 kundan keyin Savatga", "Move installed .dmg/.pkg to Trash after 7 days",
                      "Отправлять .dmg/.pkg в Корзину через 7 дней"), isOn: $s.cleanDMG).toggleStyle(.switch).padding(.top, 6)
             Text(T("Yuklab olinayotgan (.crdownload, .download, .part) fayllarga tegilmaydi.",
                    "Files still downloading (.crdownload, .download, .part) are never touched.",
                    "Незагруженные файлы (.crdownload, .download, .part) не трогаются."))
                 .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
             HStack {
-                Button(T("Hozir tartiblash", "Sort now", "Разложить сейчас")) { s.sort(manual: true) }
+                Button(T("Hozir tartiblaş", "Sort now", "Разложить сейчас")) { s.sort(manual: true) }
                     .buttonStyle(AccentButtonStyle())
-                Button(T("↶ Oxirgisini qaytarish", "↶ Undo last", "↶ Отменить")) { s.undo(nil) }
+                Button(T("↶ Oxirgisini qaytariş", "↶ Undo last", "↶ Отменить")) { s.undo(nil) }
                     .buttonStyle(GhostButtonStyle()).disabled(s.lastBatch.isEmpty)
             }.padding(.top, 4)
         }

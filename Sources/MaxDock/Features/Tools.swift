@@ -12,10 +12,10 @@ enum OCR {
         guard !running else { return }
         if !Perms.screen {
             Toast.show(T("Screen Recording ruxsati kerak", "Screen Recording permission needed", "Нужен доступ к записи экрана"),
-                       T("Aks holda faqat ish stoli foni ko'rinadi", "Otherwise only the wallpaper is captured",
+                       T("Aks holda faqat iş stoli foni körinadi", "Otherwise only the wallpaper is captured",
                          "Иначе снимается только обои"),
                        icon: "lock", color: Theme.orange,
-                       actions: [ToastAction(title: T("Ruxsat berish", "Grant", "Разрешить")) { Perms.askScreen() }])
+                       actions: [ToastAction(title: T("Ruxsat beriş", "Grant", "Разрешить")) { Perms.askScreen() }])
             return
         }
         running = true
@@ -98,7 +98,7 @@ final class TranslateModel: ObservableObject {
                 detected = det
             } catch {
                 if !Task.isCancelled {
-                    self.error = T("Tarjima qilinmadi — internetni tekshiring", "Translation failed — check internet",
+                    self.error = T("Tarjima qilinmadi — internetni tekşiring", "Translation failed — check internet",
                                    "Не удалось перевести — проверьте интернет")
                 }
             }
@@ -138,7 +138,7 @@ final class TranslateController {
         guard Perms.accessibility else {
             Toast.show(T("Accessibility ruxsati kerak", "Accessibility permission needed", "Нужен Универсальный доступ"),
                        icon: "lock", color: Theme.lightBlue,
-                       actions: [ToastAction(title: T("Ruxsat berish", "Grant", "Разрешить")) { Perms.askAccessibility() }])
+                       actions: [ToastAction(title: T("Ruxsat beriş", "Grant", "Разрешить")) { Perms.askAccessibility() }])
             return
         }
         Task { @MainActor in
@@ -217,12 +217,12 @@ struct TranslateView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }.frame(minHeight: 60, maxHeight: 220)
             HStack {
-                Button(T("Nusxalash", "Copy", "Копировать")) {
+                Button(T("Nusxalaş", "Copy", "Копировать")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(model.result, forType: .string)
                     close()
                 }.buttonStyle(AccentButtonStyle())
-                Button(T("O'rniga qo'yish", "Replace", "Заменить")) { TranslateController.shared.replace() }
+                Button(T("Örniga qöyiş", "Replace", "Заменить")) { TranslateController.shared.replace() }
                     .buttonStyle(GhostButtonStyle())
                 Spacer()
                 Kbd(text: "⎋")

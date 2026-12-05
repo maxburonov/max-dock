@@ -33,6 +33,7 @@ final class AppKeysStore: ObservableObject {
 
     func register() {
         HotkeyCenter.shared.unregisterAll(prefix: "app.")
+        guard maxLicensed() else { return }
         guard Module.appKeys.isOn else { return }
         for b in bindings {
             let path = b.path
@@ -72,7 +73,7 @@ struct AppKeysSettings: View {
                 }
                 .card(9)
             }
-            Button(T("＋ Ilova qo'shish", "＋ Add app", "＋ Добавить приложение")) {
+            Button(T("＋ Ilova qöşiş", "＋ Add app", "＋ Добавить приложение")) {
                 let p = NSOpenPanel()
                 p.allowedContentTypes = [.application]
                 p.directoryURL = URL(fileURLWithPath: "/Applications")
@@ -83,7 +84,7 @@ struct AppKeysSettings: View {
                     store.bindings.append(AppBinding(path: u.path, key: nil))
                 }
             }.buttonStyle(GhostButtonStyle())
-            Text(T("Ilova oldinda bo'lsa, shu tugma uni yashiradi.", "If the app is already in front, the key hides it.",
+            Text(T("Ilova oldinda bölsa, şu tugma uni yaşiradi.", "If the app is already in front, the key hides it.",
                    "Если приложение уже впереди — клавиша скрывает его."))
                 .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
         }
@@ -104,7 +105,7 @@ struct HotkeyRecorder: View {
                 recording ? stop() : start()
             } label: {
                 Text(recording ? T("Tugmalarni bosing…", "Press keys…", "Нажмите клавиши…")
-                     : (key?.display ?? T("O'rnatish", "Set", "Задать")))
+                     : (key?.display ?? T("Örnatiş", "Set", "Задать")))
                     .font(.system(size: 12.5, design: .monospaced))
                     .padding(.horizontal, 12).padding(.vertical, 5)
                     .frame(minWidth: 90)
@@ -113,7 +114,7 @@ struct HotkeyRecorder: View {
             }.buttonStyle(.plain)
             if key != nil && !recording {
                 Button { key = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) }
-                    .buttonStyle(.plain).help(T("O'chirish", "Clear", "Очистить"))
+                    .buttonStyle(.plain).help(T("Öçiriş", "Clear", "Очистить"))
             }
         }
         .onDisappear { stop() }

@@ -26,7 +26,7 @@ final class AltTabController {
                        T("Accessibility va Screen Recording ruxsatlarini bering", "Grant Accessibility and Screen Recording",
                          "Дайте доступ к Универсальному доступу и Записи экрана"),
                        icon: "lock", color: Theme.blue,
-                       actions: [ToastAction(title: T("Ochish", "Open", "Открыть")) { SettingsWindow.show(.general) }])
+                       actions: [ToastAction(title: T("Oçiş", "Open", "Открыть")) { SettingsWindow.show(.general) }])
             return
         }
         if !visible {
@@ -137,8 +137,8 @@ struct AltTabView: View {
             HStack(spacing: 10) {
                 Kbd(text: "⌥ Tab"); Text(T("keyingi", "next", "далее")).foregroundStyle(Theme.muted)
                 Kbd(text: "⌥⇧Tab"); Text(T("oldingi", "previous", "назад")).foregroundStyle(Theme.muted)
-                Kbd(text: "⌥W"); Text(T("yopish", "close", "закрыть")).foregroundStyle(Theme.muted)
-                Kbd(text: "⌥M"); Text(T("yig'ish", "minimize", "свернуть")).foregroundStyle(Theme.muted)
+                Kbd(text: "⌥W"); Text(T("yopiş", "close", "закрыть")).foregroundStyle(Theme.muted)
+                Kbd(text: "⌥M"); Text(T("yiğiş", "minimize", "свернуть")).foregroundStyle(Theme.muted)
                 Kbd(text: "⌥⎋"); Text(T("bekor", "cancel", "отмена")).foregroundStyle(Theme.muted)
             }.font(.system(size: 11))
         }

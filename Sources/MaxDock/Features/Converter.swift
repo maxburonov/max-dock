@@ -53,9 +53,9 @@ enum ConvError: LocalizedError {
     case needFFmpeg, unsupported, failed(String)
     var errorDescription: String? {
         switch self {
-        case .needFFmpeg: return T("Buning uchun ffmpeg kerak: Terminal'da «brew install ffmpeg»",
+        case .needFFmpeg: return T("Buning uçun ffmpeg kerak: Terminalʼda «brew install ffmpeg»",
                                    "This needs ffmpeg: run “brew install ffmpeg”", "Нужен ffmpeg: «brew install ffmpeg»")
-        case .unsupported: return T("Bu fayl turini o'girib bo'lmaydi", "Can't convert this file type", "Этот тип файла не поддерживается")
+        case .unsupported: return T("Bu fayl turini ögirib bölmaydi", "Can't convert this file type", "Этот тип файла не поддерживается")
         case .failed(let s): return s
         }
     }
@@ -110,7 +110,7 @@ final class ConverterModel: ObservableObject {
             if !ok.isEmpty {
                 Toast.show(T("Tayyor: \(ok.count) ta fayl", "Done: \(ok.count) files", "Готово: \(ok.count)"),
                            ok.first?.output?.lastPathComponent, icon: "checkmark", color: Theme.cyan,
-                           actions: [ToastAction(title: T("Ko'rsatish", "Show", "Показать")) {
+                           actions: [ToastAction(title: T("Körsatiş", "Show", "Показать")) {
                                NSWorkspace.shared.activateFileViewerSelecting(ok.compactMap(\.output))
                            }])
             }
@@ -245,7 +245,7 @@ enum Convert {
         }
         guard let dest = CGImageDestinationCreateWithURL(dst as CFURL, type.identifier as CFString, 1, nil) else { throw ConvError.unsupported }
         CGImageDestinationAddImage(dest, img, props as CFDictionary)
-        guard CGImageDestinationFinalize(dest) else { throw ConvError.failed(T("Saqlab bo'lmadi", "Couldn't save", "Не удалось сохранить")) }
+        guard CGImageDestinationFinalize(dest) else { throw ConvError.failed(T("Saqlab bölmadi", "Couldn't save", "Не удалось сохранить")) }
     }
 
     /// Markazdan kvadrat qirqib, side×side ga o'lchaydi (muqova uchun)
@@ -385,10 +385,10 @@ struct ConverterView: View {
             VStack(spacing: 8) {
                 Badge(icon: "square.and.arrow.down", color: Theme.cyan, size: 40)
                 if model.pending.isEmpty {
-                    Text(T("Fayllarni shu yerga tashlang", "Drop files here", "Перетащите файлы сюда")).font(.system(size: 14, weight: .semibold))
-                    Text(T("yoki Finder'da o'ng tugma → Xizmatlar → Max Dock — Konvertatsiya",
-                           "or right-click in Finder → Services → Max Dock — Konvertatsiya",
-                           "или в Finder: правый клик → Службы → Max Dock — Konvertatsiya"))
+                    Text(T("Fayllarni şu yerga taşlang", "Drop files here", "Перетащите файлы сюда")).font(.system(size: 14, weight: .semibold))
+                    Text(T("yoki Finderʼda öng tugma → Xizmatlar → Max Dock — Convert",
+                           "or right-click in Finder → Services → Max Dock — Convert",
+                           "или в Finder: правый клик → Службы → Max Dock — Convert"))
                         .font(.system(size: 11.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 } else {
                     Text(T("\(model.pending.count) ta fayl tanlandi", "\(model.pending.count) files selected", "Выбрано файлов: \(model.pending.count)"))
@@ -396,7 +396,7 @@ struct ConverterView: View {
                     Text(model.pending.prefix(3).map(\.lastPathComponent).joined(separator: ", "))
                         .font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
-                Button(T("Fayl tanlash…", "Choose files…", "Выбрать файлы…")) { choose() }.buttonStyle(GhostButtonStyle())
+                Button(T("Fayl tanlaş…", "Choose files…", "Выбрать файлы…")) { choose() }.buttonStyle(GhostButtonStyle())
             }
             .frame(maxWidth: .infinity).frame(height: 150)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white.opacity(targeted ? 0.14 : 0.06)))
@@ -420,7 +420,7 @@ struct ConverterView: View {
                     }
                 }
                 if ConverterModel.ffmpeg == nil {
-                    Text(T("ℹ︎ MP3 va WebP uchun ffmpeg kerak (brew install ffmpeg). WAV, M4A, MP4, JPG, PNG — ffmpeg'siz ishlaydi.",
+                    Text(T("ℹ︎ MP3 va WebP uçun ffmpeg kerak (brew install ffmpeg). WAV, M4A, MP4, JPG, PNG — ffmpegʼsiz işlaydi.",
                            "ℹ︎ MP3 and WebP need ffmpeg (brew install ffmpeg). WAV, M4A, MP4, JPG, PNG work without it.",
                            "ℹ︎ Для MP3 и WebP нужен ffmpeg (brew install ffmpeg). WAV, M4A, MP4, JPG, PNG — без него."))
                         .font(.system(size: 11)).foregroundStyle(Theme.muted)
@@ -434,10 +434,10 @@ struct ConverterView: View {
             }.frame(maxHeight: .infinity)
 
             HStack {
-                Text(T("Saqlash: asl fayl yonida", "Saved next to the original", "Сохраняется рядом с оригиналом"))
+                Text(T("Saqlaş: asl fayl yonida", "Saved next to the original", "Сохраняется рядом с оригиналом"))
                     .font(.system(size: 12)).foregroundStyle(Theme.muted)
                 if !model.jobs.isEmpty {
-                    Button(T("Tozalash", "Clear", "Очистить")) { model.clearFinished() }.buttonStyle(GhostButtonStyle())
+                    Button(T("Tozalaş", "Clear", "Очистить")) { model.clearFinished() }.buttonStyle(GhostButtonStyle())
                 }
                 Spacer()
                 Button(T("Konvertatsiya", "Convert", "Конвертировать")) { model.start() }
@@ -450,8 +450,7 @@ struct ConverterView: View {
         .frame(width: 600, height: 560)
         .background(
             ZStack {
-                VisualEffect(material: .underWindowBackground)
-                LinearGradient(colors: [Color(white: 0.13).opacity(0.70), Color(white: 0.07).opacity(0.78)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [Color(hex: 0x1A1C22), Color(hex: 0x131418)], startPoint: .top, endPoint: .bottom)
             }.ignoresSafeArea()
         )
     }

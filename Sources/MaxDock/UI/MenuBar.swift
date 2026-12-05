@@ -10,6 +10,7 @@ struct MenuBarView: View {
     @ObservedObject var modes = ModesStore.shared
     @ObservedObject var clip = ClipboardStore.shared
     @AppStorage("lang") var lang = Lang.systemDefault.rawValue
+    @AppStorage("langAuto") var langAuto = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -22,7 +23,8 @@ struct MenuBarView: View {
         }
         .padding(16)
         .frame(width: 392)
-        .id(lang)
+        .background(Color(hex: 0x17191E))
+        .id(lang + (langAuto ? "a" : ""))
     }
 
     var header: some View {
@@ -34,7 +36,7 @@ struct MenuBarView: View {
                 Image(systemName: "gearshape").font(.system(size: 15, weight: .medium))
                     .frame(width: 30, height: 30)
                     .background(Circle().fill(Color.white.opacity(0.10)))
-            }.buttonStyle(.plain).foregroundStyle(.white.opacity(0.85)).help(T("Sozlamalar", "Settings", "Настройки"))
+            }.buttonStyle(.plain).foregroundStyle(.white).help(T("Sozlamalar", "Settings", "Настройки"))
         }
     }
 
@@ -47,7 +49,7 @@ struct MenuBarView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             Badge(icon: audio.micMuted ? "mic.slash.fill" : "mic.fill", color: audio.micMuted ? Theme.coral : Theme.green, size: 32)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(audio.micMuted ? T("Mikrofon o'chiq", "Mic muted", "Микрофон выкл.") : T("Mikrofon yoniq", "Mic on", "Микрофон вкл."))
+                                Text(audio.micMuted ? T("Mikrofon öçiq", "Mic muted", "Микрофон выкл.") : T("Mikrofon yoniq", "Mic on", "Микрофон вкл."))
                                     .font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
                                 Text(HK.mic.key?.display ?? "").font(.system(size: 11.5)).foregroundStyle(Theme.muted)
                             }
@@ -69,13 +71,13 @@ struct MenuBarView: View {
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
-                    Button(T("Siz o'chirguncha", "Until turned off", "Пока не выключу")) { awake.start(until: nil) }
+                    Button(T("Siz öçirgunça", "Until turned off", "Пока не выключу")) { awake.start(until: nil) }
                     ForEach([30, 60, 120, 300], id: \.self) { m in
                         Button(m < 60 ? T("\(m) daqiqa", "\(m) minutes", "\(m) минут") : T("\(m / 60) soat", "\(m / 60) hours", "\(m / 60) ч")) {
                             awake.start(minutes: m)
                         }
                     }
-                    if awake.on { Divider(); Button(T("O'chirish", "Turn off", "Выключить")) { awake.stop() } }
+                    if awake.on { Divider(); Button(T("Öçiriş", "Turn off", "Выключить")) { awake.stop() } }
                 }
             }
         }
@@ -142,7 +144,7 @@ struct MenuBarView: View {
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.10)))
                     .overlay(Capsule().strokeBorder(Color.white.opacity(on ? 0 : 0.16), lineWidth: 0.5))
-                    .foregroundStyle(on ? Theme.ink : .white.opacity(0.92))
+                    .foregroundStyle(on ? Theme.ink : .white)
                 }.buttonStyle(.plain)
             }
             Spacer(minLength: 0)
@@ -160,7 +162,7 @@ struct MenuBarView: View {
             if Module.launcher.isOn { tile(.launcher, nil, HK.launcher) { LauncherController.shared.show() } }
             if Module.converter.isOn { tile(.converter, nil, HK.convert) { ConverterWindow.show(files: []) } }
             if Module.downloads.isOn {
-                tile(.downloads, T("Hozir tartiblash", "Sort now", "Разложить"), nil) { DownloadsSorter.shared.sort(manual: true) }
+                tile(.downloads, T("Hozir tartiblaş", "Sort now", "Разложить"), nil) { DownloadsSorter.shared.sort(manual: true) }
             }
             if Module.snippets.isOn {
                 tile(.snippets, SnippetStore.shared.snippets.prefix(3).map(\.abbr).joined(separator: " · "), nil) {
@@ -192,11 +194,11 @@ struct MenuBarView: View {
         HStack {
             Text("v\(UpdateConfig.currentVersion)").font(.system(size: 11)).foregroundStyle(Theme.muted)
             if AppController.shared.updater.isAvailable {
-                Button(T("Yangilash bor", "Update available", "Есть обновление")) { close(); SettingsWindow.show(.general) }
+                Button(T("Yangilaş bor", "Update available", "Есть обновление")) { close(); SettingsWindow.show(.general) }
                     .buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.brand)
             }
             Spacer()
-            Button(T("Chiqish", "Quit", "Выход")) { NSApp.terminate(nil) }
+            Button(T("Çiqiş", "Quit", "Выход")) { NSApp.terminate(nil) }
                 .buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(Theme.muted)
         }.padding(.horizontal, 6)
     }

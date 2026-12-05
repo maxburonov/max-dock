@@ -234,11 +234,11 @@ final class LauncherModel: ObservableObject {
         var r: [LaunchResult] = []
         if let v = Calc.eval(q) {
             r.append(LaunchResult(kind: .calc(Calc.format(v)), title: "= " + Calc.format(v),
-                                  subtitle: T("↩ nusxalash", "↩ copy", "↩ скопировать"), score: 10_000))
+                                  subtitle: T("↩ nusxalaş", "↩ copy", "↩ скопировать"), score: 10_000))
         }
         if let c = Currency.convert(q) {
             r.append(LaunchResult(kind: .currency(c), title: "≈ " + c,
-                                  subtitle: T("Markaziy bank kursi · ↩ nusxalash", "Central Bank rate · ↩ copy",
+                                  subtitle: T("Markaziy bank kursi · ↩ nusxalaş", "Central Bank rate · ↩ copy",
                                               "Курс ЦБ · ↩ скопировать"), score: 9_000))
         }
         let ql = q.lowercased()
@@ -254,7 +254,7 @@ final class LauncherModel: ObservableObject {
                                   score: LauncherModel.score(name.lowercased(), ql) - 50))
         }
         r.sort { $0.score > $1.score }
-        results = Array(r.prefix(9)) + [LaunchResult(kind: .web(q), title: T("«\(q)» — Google'da qidirish", "Search Google for “\(q)”",
+        results = Array(r.prefix(9)) + [LaunchResult(kind: .web(q), title: T("«\(q)» — Googleʼda qidiriş", "Search Google for “\(q)”",
                                                                               "Искать «\(q)» в Google"),
                                                      subtitle: "google.com", score: 0)]
         if q.count >= 2 { scheduleFileQuery(q) }
@@ -281,17 +281,17 @@ final class LauncherModel: ObservableObject {
     func commands() -> [(String, String, () -> Void)] {
         var list: [(String, String, () -> Void)] = [
             (T("Max Dock sozlamalari", "Max Dock settings", "Настройки Max Dock"), "Max Dock", { SettingsWindow.show() }),
-            (T("Uyg'oq rejim", "Keep awake", "Не спать"), T("Mac uxlamasin — yoqish/o'chirish", "Toggle keep awake", "Вкл/выкл"),
+            (T("Uyğoq rejim", "Keep awake", "Не спать"), T("Mac uxlamasin — yoqiş/öçiriş", "Toggle keep awake", "Вкл/выкл"),
              { AwakeModel.shared.toggle() }),
-            (T("Ekrandan matn olish", "Capture text", "Текст с экрана"), "OCR", { OCR.capture() }),
+            (T("Ekrandan matn oliş", "Capture text", "Текст с экрана"), "OCR", { OCR.capture() }),
             (T("Konvertor", "Converter", "Конвертер"), "MP3 · WAV · MP4 · JPG", { ConverterWindow.show(files: []) }),
-            (T("Mac'ni uxlatish", "Sleep Mac", "Сон"), "pmset sleepnow", { Shell.run("/usr/bin/pmset", ["sleepnow"]) }),
-            (T("Ekranni o'chirish", "Turn display off", "Выключить экран"), "pmset displaysleepnow",
+            (T("Macʼni uxlatiş", "Sleep Mac", "Сон"), "pmset sleepnow", { Shell.run("/usr/bin/pmset", ["sleepnow"]) }),
+            (T("Ekranni öçiriş", "Turn display off", "Выключить экран"), "pmset displaysleepnow",
              { Shell.run("/usr/bin/pmset", ["displaysleepnow"]) }),
         ]
         for m in ModesStore.shared.modes {
             let title: String = T("Rejim: \(m.name)", "Mode: \(m.name)", "Режим: \(m.name)")
-            let sub: String = T("Ish rejimini yoqish", "Activate work mode", "Включить режим")
+            let sub: String = T("Iş rejimini yoqiş", "Activate work mode", "Включить режим")
             list.append((title, sub, { ModesStore.shared.activate(m) }))
         }
         return list

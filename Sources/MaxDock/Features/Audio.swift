@@ -237,12 +237,12 @@ final class AudioModel: ObservableObject {
         if CA.setInputMuted(id, muted) {
             micMuted = muted
             statusChanged?()
-            Toast.show(muted ? T("Mikrofon o'chirildi", "Microphone muted", "Микрофон выключен")
+            Toast.show(muted ? T("Mikrofon öçirildi", "Microphone muted", "Микрофон выключен")
                              : T("Mikrofon yoqildi", "Microphone on", "Микрофон включён"),
                        devices.first { $0.id == id }?.name, icon: muted ? "mic.slash.fill" : "mic.fill",
                        color: muted ? Theme.coral : Theme.green, seconds: 1.3)
         } else {
-            Toast.show(T("Bu qurilmada mikrofonni o'chirib bo'lmaydi", "This device can't be muted",
+            Toast.show(T("Bu qurilmada mikrofonni öçirib bölmaydi", "This device can't be muted",
                          "Это устройство нельзя заглушить"), devices.first { $0.id == id }?.name,
                        icon: "mic.slash", color: Theme.coral)
         }
@@ -305,8 +305,8 @@ final class AwakeModel: ObservableObject {
     }
 
     var subtitle: String {
-        guard on else { return T("O'chiq", "Off", "Выкл") }
-        guard let until else { return T("Siz o'chirguncha", "Until you turn it off", "Пока не выключите") }
+        guard on else { return T("Öçiq", "Off", "Выкл") }
+        guard let until else { return T("Siz öçirgunça", "Until you turn it off", "Пока не выключите") }
         let m = max(0, Int(until.timeIntervalSinceNow / 60))
         return m >= 60 ? T("\(m / 60) soat \(m % 60) daq qoldi", "\(m / 60) h \(m % 60) min left", "осталось \(m / 60) ч \(m % 60) мин")
                        : T("\(m) daq qoldi", "\(m) min left", "осталось \(m) мин")

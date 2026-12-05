@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import ServiceManagement
 import ApplicationServices
+import Combine
 
 @main
 enum MaxDockMain {
@@ -10,7 +11,29 @@ enum MaxDockMain {
         let delegate = AppDelegate()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
+        app.mainMenu = MaxDockMain.makeMenu()
         withExtendedLifetime(delegate) { app.run() }
+    }
+
+    /// Ko'rinmas asosiy menyu: matn maydonlarida ⌘V/⌘C/⌘X/⌘A/⌘Z va ⌘Q ishlaydi
+    @MainActor static func makeMenu() -> NSMenu {
+        let main = NSMenu()
+        let appItem = NSMenuItem(); main.addItem(appItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Quit Max Dock", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        let editItem = NSMenuItem(); main.addItem(editItem)
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        return main
     }
 }
 
@@ -49,16 +72,25 @@ final class AppController: NSObject, NSPopoverDelegate {
     private var popoverHost: NSHostingController<AnyView>?
     private var permTimer: Timer?
     private var lastAX = false
+    private var licenseSub: AnyCancellable?
+    private var wasLicensed = false
 
     func launch() {
+        Shield.denyDebugger()
         // Osilib qolgan ilova Max Dock'ni ham to'xtatib qo'ymasin
         AXUIElementSetMessagingTimeout(AX.systemWide, 0.3)
         setupStatusItem()
         AudioModel.shared.statusChanged = { [weak self] in self?.updateStatusIcon() }
         AwakeModel.shared.statusChanged = { [weak self] in self?.updateStatusIcon() }
         AppKeysStore.shared.onChange = { AppKeysStore.shared.register() }
+        wasLicensed = LicenseModel.shared.isValid
         applyAll()
         updater.startBackground()
+        LicenseModel.shared.recheckIfNeeded()
+        licenseSub = LicenseModel.shared.$payload.dropFirst().receive(on: RunLoop.main).sink { _ in
+            Task { @MainActor in AppController.shared.licenseChanged() }
+        }
+        if !wasLicensed { ActivationWindow.show() }
 
         // Ruxsat berilgach — kuzatuvchilarni qayta ishga tushiramiz
         lastAX = Perms.accessibility
@@ -68,7 +100,7 @@ final class AppController: NSObject, NSPopoverDelegate {
         RunLoop.main.add(t, forMode: .common)
         permTimer = t
 
-        if !UserDefaults.standard.bool(forKey: "onboarded") {
+        if wasLicensed && !UserDefaults.standard.bool(forKey: "onboarded") {
             UserDefaults.standard.set(true, forKey: "onboarded")
             SettingsWindow.show(.general)
         }
@@ -82,7 +114,43 @@ final class AppController: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// Litsenziya holati o'zgarganda (faollashtirildi / bekor qilindi / muddati tugadi)
+    func licenseChanged() {
+        let ok = LicenseModel.shared.isValid
+        guard ok != wasLicensed else { return }
+        wasLicensed = ok
+        if ok {
+            ActivationWindow.close()
+            applyAll()
+            Toast.show(T("Max Dock faollaştirildi", "Max Dock activated", "Max Dock активирован"), icon: "checkmark.seal.fill", color: Theme.toggle)
+            if !UserDefaults.standard.bool(forKey: "onboarded") {
+                UserDefaults.standard.set(true, forKey: "onboarded")
+                SettingsWindow.show(.general)
+            }
+        } else {
+            stopAll()
+            ActivationWindow.show()
+        }
+    }
+
+    private func stopAll() {
+        for hk in HK.allCases { HotkeyCenter.shared.unregister("hk.\(hk.rawValue)") }
+        HotkeyCenter.shared.unregisterAll(prefix: "app.")
+        ClipboardStore.shared.stop()
+        SnippetStore.shared.stop()
+        SnapController.shared.stopDrag()
+        DockPreviewController.shared.stop()
+        DownloadsSorter.shared.stop()
+        MenuBarHider.shared.stop()
+        SystemMonitor.shared.stop()
+        ShelfModel.shared.stop()
+        CalendarBar.shared.stop()
+        DisplaysModel.shared.stop()
+        updateStatusIcon()
+    }
+
     func applyAll() {
+        guard maxLicensed() else { stopAll(); return }
         applyHotkeys()
         // Bufer
         Module.clipboard.isOn ? ClipboardStore.shared.start() : ClipboardStore.shared.stop()
@@ -97,6 +165,12 @@ final class AppController: NSObject, NSPopoverDelegate {
         // Yuklanmalar
         Module.downloads.isOn ? DownloadsSorter.shared.start() : DownloadsSorter.shared.stop()
         if Module.launcher.isOn { AppIndex.shared.refreshIfNeeded() }
+        // Yangi bo'limlar
+        Module.menuBar.isOn ? MenuBarHider.shared.start() : MenuBarHider.shared.stop()
+        Module.monitor.isOn ? SystemMonitor.shared.start() : SystemMonitor.shared.stop()
+        Module.shelf.isOn ? ShelfModel.shared.start() : ShelfModel.shared.stop()
+        Module.calendar.isOn ? CalendarBar.shared.start() : CalendarBar.shared.stop()
+        Module.displays.isOn ? DisplaysModel.shared.start() : DisplaysModel.shared.stop()
         updateStatusIcon()
     }
 
@@ -111,12 +185,13 @@ final class AppController: NSObject, NSPopoverDelegate {
         }
         AppKeysStore.shared.register()
         if !failed.isEmpty && !HotkeyCenter.shared.suspended {
-            Toast.show(T("Ba'zi tugmalar band", "Some shortcuts are taken", "Некоторые сочетания заняты"),
+            Toast.show(T("Baʼzi tugmalar band", "Some shortcuts are taken", "Некоторые сочетания заняты"),
                        failed.prefix(3).joined(separator: "\n"), icon: "keyboard", color: Theme.amber, seconds: 4)
         }
     }
 
     static func perform(_ hk: HK) {
+        guard maxLicensed() else { ActivationWindow.show(); return }
         switch hk {
         case .launcher: LauncherController.shared.toggle()
         case .clipCopy: ClipboardStore.shared.copyAndRemember()
@@ -142,6 +217,8 @@ final class AppController: NSObject, NSPopoverDelegate {
         case .snapRestore: SnapController.shared.restore()
         case .altTab: AltTabController.shared.step(1)
         case .altTabBack: AltTabController.shared.step(-1)
+        case .shelf: ShelfModel.shared.toggle()
+        case .menuBarShow: MenuBarHider.shared.revealAll()
         }
     }
 
@@ -169,6 +246,7 @@ final class AppController: NSObject, NSPopoverDelegate {
     private func menuRoot() -> AnyView {
         AnyView(MenuBarView(close: { [weak self] in self?.popover.performClose(nil) })
             .environment(\.colorScheme, .dark)
+            .langDirection()
             .id(UUID()))
     }
 
@@ -184,6 +262,7 @@ final class AppController: NSObject, NSPopoverDelegate {
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         if popover.isShown { popover.performClose(nil); return }
+        guard LicenseModel.shared.isValid else { ActivationWindow.show(); return }
         AudioModel.shared.refresh()
         popoverHost?.rootView = menuRoot()   // modullar o'zgargan bo'lsa — yangilanadi
         popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
