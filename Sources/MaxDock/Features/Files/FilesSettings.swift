@@ -8,6 +8,35 @@ final class FilesPrefsModel: ObservableObject {
     @Published var cleanDrives = FilesPrefs.cleanDrives { didSet { FilesPrefs.cleanDrives = cleanDrives } }
     @Published var dual = FilesPrefs.dual { didSet { FilesPrefs.dual = dual; FinderState.shared.dualOn = dual } }
     @Published var preview = FilesPrefs.preview { didSet { FilesPrefs.preview = preview; FinderState.shared.previewOn = preview } }
+    @Published var replaceReveal = FilesPrefs.replaceReveal { didSet { FilesPrefs.replaceReveal = replaceReveal } }
+    @Published var inDock = false
+    @Published var defaultViewer = FinderIntegration.isDefaultViewer
+    @Published var busy = false
+
+    func refreshDock() {
+        DispatchQueue.global(qos: .utility).async {
+            let v = FinderIntegration.inDock
+            Task { @MainActor in self.inDock = v }
+        }
+    }
+
+    func toggleDock() {
+        busy = true
+        let done: (Bool) -> Void = { ok in
+            self.busy = false
+            if ok { self.inDock.toggle() }
+            else { Toast.show(T("Dockʼga qöşib bölmadi", "Couldn’t change the Dock", "Не удалось изменить Dock"), nil, icon: "exclamationmark.triangle.fill", color: Theme.amber) }
+        }
+        if inDock { FinderIntegration.removeFromDock(done: done) } else { FinderIntegration.addToDock(done: done) }
+    }
+
+    func setDefaultViewer(_ on: Bool) {
+        FinderIntegration.setDefaultViewer(on) { ok in
+            self.defaultViewer = FinderIntegration.isDefaultViewer
+            if !ok { Toast.show(T("Özgartirib bölmadi", "Couldn’t change it", "Не удалось изменить"), nil, icon: "exclamationmark.triangle.fill", color: Theme.amber) }
+        }
+    }
+
     @Published var hidden = FilesPrefs.showHidden {
         didSet {
             guard FilesPrefs.showHidden != hidden else { return }
@@ -51,10 +80,29 @@ struct FilesSettings: View {
                     Toggle("", isOn: $m.cleanDrives).toggleStyle(.switch).labelsHidden().tint(Theme.toggle)
                 }
             }
+            SettingsGroup {
+                SettingRow(title: T("Dockʼda Max Finder belgisi", "Max Finder icon in the Dock", "Значок Max Finder в Dock"),
+                           sub: T("Finder yonida paydo böladi. Papka taşlansa — Max Finderʼda oçiladi",
+                                  "Appears next to Finder. Drop a folder on it to open it in Max Finder",
+                                  "Появится рядом с Finder. Перетащите папку на него — откроется в Max Finder")) {
+                    Button(m.inDock ? T("Dockʼdan olib taşlaş", "Remove from Dock", "Убрать из Dock") : T("Dockʼga qöşiş", "Add to Dock", "Добавить в Dock")) { m.toggleDock() }
+                        .buttonStyle(GhostButtonStyle()).disabled(m.busy || !FinderIntegration.launcherExists)
+                }
+                SettingRow(title: T("Max Dockʼdagi «Finderʼda körsatiş» Max Finderʼni oçsin", "“Show in Finder” in Max Dock opens Max Finder", "«Показать в Finder» в Max Dock открывает Max Finder")) {
+                    Toggle("", isOn: $m.replaceReveal).toggleStyle(.switch).labelsHidden().tint(Theme.toggle)
+                }
+                SettingRow(title: T("Papkalarni har doim Max Finderʼda oçiş", "Open folders from other apps in Max Finder", "Открывать папки из других программ в Max Finder"),
+                           sub: T("Tizim darajasida: boşqa dasturlar papkani oçganda Max Finder işga tüşadi. Finderʼga qaytariş uçun öçirib qöying",
+                                  "System-wide: other apps that open a folder will use Max Finder. Switch off to go back to Finder",
+                                  "На уровне системы: другие программы будут открывать папки в Max Finder. Выключите, чтобы вернуть Finder"), last: true) {
+                    Toggle("", isOn: Binding(get: { m.defaultViewer }, set: { m.setDefaultViewer($0) })).toggleStyle(.switch).labelsHidden().tint(Theme.toggle)
+                }
+            }
             HStack(spacing: 10) {
                 Button(T("Max Finderni oçiş", "Open Max Finder", "Открыть Max Finder")) { FinderWindow.show() }.buttonStyle(AccentButtonStyle())
                 Button(T("Şablonlar papkasi", "Templates folder", "Папка шаблонов")) { FinderState.openTemplatesFolder() }.buttonStyle(GhostButtonStyle())
             }
         }
+        .onAppear { m.refreshDock() }
     }
 }

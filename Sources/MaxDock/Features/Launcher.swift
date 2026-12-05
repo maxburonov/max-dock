@@ -351,10 +351,10 @@ final class LauncherModel: ObservableObject {
         case .app(let u):
             usage[u.path, default: 0] += 1
             UserDefaults.standard.set(usage, forKey: "launch.usage")
-            if reveal { NSWorkspace.shared.activateFileViewerSelecting([u]) }
+            if reveal { RevealInFinder.show([u]) }
             else { NSWorkspace.shared.openApplication(at: u, configuration: NSWorkspace.OpenConfiguration()) }
         case .file(let u):
-            if reveal { NSWorkspace.shared.activateFileViewerSelecting([u]) } else { NSWorkspace.shared.open(u) }
+            if reveal { RevealInFinder.show([u]) } else { NSWorkspace.shared.open(u) }
         case .calc(let v), .currency(let v):
             let num = v.components(separatedBy: " ").filter { Double($0.replacingOccurrences(of: " ", with: "")) != nil }.joined()
             NSPasteboard.general.clearContents()

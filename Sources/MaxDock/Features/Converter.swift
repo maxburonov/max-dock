@@ -111,7 +111,7 @@ final class ConverterModel: ObservableObject {
                 Toast.show(T("Tayyor: \(ok.count) ta fayl", "Done: \(ok.count) files", "Готово: \(ok.count)"),
                            ok.first?.output?.lastPathComponent, icon: "checkmark", color: Theme.cyan,
                            actions: [ToastAction(title: T("Körsatiş", "Show", "Показать")) {
-                               NSWorkspace.shared.activateFileViewerSelecting(ok.compactMap(\.output))
+                               RevealInFinder.show(ok.compactMap(\.output))
                            }])
             }
         }
@@ -485,7 +485,7 @@ struct JobRow: View {
             case .running(let p): Text("\(Int(p * 100))%").font(.system(size: 12)).foregroundStyle(Theme.muted)
             case .done(let s):
                 Button {
-                    if let o = job.output { NSWorkspace.shared.activateFileViewerSelecting([o]) }
+                    if let o = job.output { RevealInFinder.show([o]) }
                 } label: {
                     Text("✓ " + ByteCountFormatter.string(fromByteCount: s, countStyle: .file)).font(.system(size: 12))
                         .foregroundStyle(Theme.green)
