@@ -248,19 +248,6 @@ struct MenuBarSettings: View {
     }
 }
 
-/// Ilova belgisi (bundle ID bo'yicha)
-struct AppIconView: View {
-    let bundleID: String?
-    var size: CGFloat = 22
-    var body: some View {
-        if let id = bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: size, height: size)
-        } else {
-            Badge(icon: "app.fill", color: Theme.slate, size: size)
-        }
-    }
-}
-
 /// Oddiy oqim joylashuvi (macOS 13 uchun Layout)
 struct FlowRow<Item: Identifiable, Cell: View>: View {
     let items: [Item]
