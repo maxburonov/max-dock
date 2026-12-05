@@ -63,6 +63,7 @@ extension Module {
         case .calendar: return Theme.coral
         case .displays: return Theme.amber
         case .files: return Theme.sky
+        case .youtube: return Theme.coral
         }
     }
 
@@ -88,6 +89,7 @@ extension Module {
         case .calendar: return "calendar"
         case .displays: return "sun.max.fill"
         case .files: return "folder.fill"
+        case .youtube: return "play.rectangle.fill"
         }
     }
 
@@ -113,6 +115,7 @@ extension Module {
         case .calendar: return T("Kalendar", "Calendar", "Календарь")
         case .displays: return T("Ekran yorqinligi", "Display brightness", "Яркость экранов")
         case .files: return "Max Finder"
+        case .youtube: return T("YouTube vidjet", "YouTube widget", "Виджет YouTube")
         }
     }
 
@@ -156,6 +159,9 @@ extension Module {
         case .files: return T("Ikki panelli fayl menejeri, tez qidiriş, fleşka yordamçisi · Finder örnini bosadi",
                               "Dual-pane file manager, instant search, flash-drive helper · replaces Finder",
                               "Двухпанельный файловый менеджер, быстрый поиск, помощь с флешками · вместо Finder")
+        case .youtube: return T("Kanallaringiz körişlari iş stolida: oxirgi 60 daqiqa va 48 soat · vidjetlar",
+                                "Your channels’ views on the desktop: last 60 minutes and 48 hours · widgets",
+                                "Просмотры ваших каналов на рабочем столе: 60 минут и 48 часов · виджеты")
         }
     }
 }
