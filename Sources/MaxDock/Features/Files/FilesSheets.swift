@@ -151,7 +151,7 @@ struct JobsView: View {
             if ops.jobs.isEmpty {
                 Text(T("Hammasi tugadi", "All done", "Всё готово")).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 80)
             }
-            ForEach(ops.jobs) { j in JobRow(job: j); Divider() }
+            ForEach(ops.jobs) { j in CopyJobRow(job: j); Divider() }
             HStack {
                 Text(T("Bittadan — disk qiynalmaydi", "One at a time — easier on the disk", "По одному — бережнее к диску")).font(.system(size: 11.5)).foregroundStyle(.secondary)
                 Spacer()
@@ -161,7 +161,7 @@ struct JobsView: View {
     }
 }
 
-struct JobRow: View {
+struct CopyJobRow: View {
     @ObservedObject var job: FileJob
     var body: some View {
         HStack(alignment: .top, spacing: 12) {

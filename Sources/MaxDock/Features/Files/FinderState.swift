@@ -3,7 +3,7 @@ import AppKit
 import Combine
 import QuickLookUI
 
-enum Shell {
+enum FSShell {
     @discardableResult
     nonisolated static func run(_ exe: String, _ args: [String], cwd: URL? = nil) -> (status: Int32, out: String) {
         let p = Process()
@@ -380,7 +380,7 @@ final class FinderState: ObservableObject {
         let urls = localSelection()
         guard !urls.isEmpty else { return }
         DispatchQueue.global(qos: .userInitiated).async {
-            for u in urls { Shell.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", u.path]) }
+            for u in urls { FSShell.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", u.path]) }
             Task { @MainActor in
                 Toast.show(T("Oçişga ruxsat berildi", "Allowed to open", "Открытие разрешено"),
                            urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count)", icon: "checkmark.shield.fill", color: Theme.green)
@@ -396,7 +396,7 @@ final class FinderState: ObservableObject {
         Toast.show(T("Siqilmoqda…", "Compressing…", "Сжатие…"), zip.lastPathComponent, icon: "doc.zipper", color: Theme.blue, seconds: 2)
         DispatchQueue.global(qos: .userInitiated).async {
             let names = urls.map { $0.lastPathComponent }
-            let r = Shell.run("/usr/bin/zip", ["-r", "-q", "-X", zip.path] + names + ["-x", "*.DS_Store"], cwd: dir)
+            let r = FSShell.run("/usr/bin/zip", ["-r", "-q", "-X", zip.path] + names + ["-x", "*.DS_Store"], cwd: dir)
             Task { @MainActor in
                 if r.status == 0 {
                     FileOps.shared.created([zip], title: T("ZIP yaratildi", "Created a ZIP", "Создан ZIP"))
@@ -592,7 +592,7 @@ final class FinderState: ObservableObject {
 
 @MainActor
 final class QLCenter: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDelegate {
-    static let shared = QuickLook()
+    static let shared = QLCenter()
     private var urls: [URL] = []
     private var step: ((Int) -> Void)?
 

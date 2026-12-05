@@ -16,7 +16,7 @@ struct TableHooks {
 // MARK: - Ikonkalar keshi
 
 @MainActor
-enum IconCache {
+enum FileIcons {
     private static var cache: [String: NSImage] = [:]
 
     static func icon(for item: FileItem) -> NSImage {
@@ -162,7 +162,7 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
         case "name":
             let id = NSUserInterfaceItemIdentifier("nameCell")
             let cell = (tv.makeView(withIdentifier: id, owner: nil) as? NameCell) ?? NameCell(id: id)
-            cell.imageView?.image = IconCache.icon(for: item)
+            cell.imageView?.image = FileIcons.icon(for: item)
             cell.textField?.stringValue = item.name
             cell.textField?.delegate = self
             cell.textField?.textColor = item.isHidden ? .secondaryLabelColor : .labelColor

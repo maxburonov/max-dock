@@ -274,7 +274,7 @@ final class HEICModel: ObservableObject {
                 var args = ["-s", "format", "jpeg", "-s", "formatOptions", "\(q)"]
                 if side > 0 { args += ["-Z", "\(side)"] }
                 args += [u.path, "--out", out.path]
-                let r = Shell.run("/usr/bin/sips", args)
+                let r = FSShell.run("/usr/bin/sips", args)
                 if r.status == 0, FileManager.default.fileExists(atPath: out.path) { outs.append(out); converted.append(u) }
                 Task { @MainActor in self.done = i + 1 }
             }

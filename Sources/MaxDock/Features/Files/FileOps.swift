@@ -22,7 +22,8 @@ enum FSInfo {
         var n = String(name.map { "\\/:*?\"<>|".contains($0) ? "_" : $0 })
         while n.hasSuffix(".") || n.hasSuffix(" ") { n.removeLast() }
         let base = (n as NSString).deletingPathExtension.uppercased()
-        let reserved: Set<String> = ["CON", "PRN", "AUX", "NUL"] .union((1...9).map { "COM\($0)" }).union((1...9).map { "LPT\($0)" })
+        var reserved: Set<String> = ["CON", "PRN", "AUX", "NUL"]
+        for i in 1...9 { reserved.insert("COM\(i)"); reserved.insert("LPT\(i)") }
         if reserved.contains(base) { n = "_" + n }
         return n.isEmpty ? "_" : n
     }

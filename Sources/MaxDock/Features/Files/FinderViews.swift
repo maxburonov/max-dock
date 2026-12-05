@@ -485,7 +485,7 @@ struct PreviewPanel: View {
             Image(nsImage: img).resizable().aspectRatio(contentMode: .fit).frame(maxWidth: 220, maxHeight: 190)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
         } else {
-            Image(nsImage: IconCache.icon(for: it)).resizable().frame(width: 72, height: 72).padding(.top, 30)
+            Image(nsImage: FileIcons.icon(for: it)).resizable().frame(width: 72, height: 72).padding(.top, 30)
         }
     }
 

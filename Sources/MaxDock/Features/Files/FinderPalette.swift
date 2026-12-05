@@ -4,14 +4,14 @@ import UniformTypeIdentifiers
 
 // MARK: - So'rovni tushunish (oddiy tilda)
 
-struct Chip: Identifiable {
+struct QChip: Identifiable {
     let id = UUID()
     let icon: String
     let text: String
 }
 
 struct ParsedQuery {
-    var chips: [Chip] = []
+    var chips: [QChip] = []
     var words: [String] = []
     var exts: [String] = []
     var types: [String] = []
@@ -80,14 +80,14 @@ enum QueryParser {
         if let g = take(#"tag:(\S+)"#, from: &s) {
             let t = g[1].prefix(1).uppercased() + g[1].dropFirst()
             q.tag = t
-            q.chips.append(Chip(icon: "tag", text: T("Yorliq: \(t)", "Tag is \(t)", "Тег: \(t)")))
+            q.chips.append(QChip(icon: "tag", text: T("Yorliq: \(t)", "Tag is \(t)", "Тег: \(t)")))
         }
         if let g = take(#"(?:bigger than|larger than|more than|over|>|katta|больше)\s*(\d+(?:[.,]\d+)?)\s*(kb|mb|gb|кб|мб|гб)"#, from: &s) {
             let n = Double(g[1].replacingOccurrences(of: ",", with: ".")) ?? 0
             let u = g[2].lowercased()
             let mult: Double = (u == "gb" || u == "гб") ? 1_073_741_824 : ((u == "mb" || u == "мб") ? 1_048_576 : 1024)
             q.minSize = Int64(n * mult)
-            q.chips.append(Chip(icon: "arrow.up.right.square", text: T("Hajmi > \(g[1]) \(u.uppercased())", "Size over \(g[1]) \(u.uppercased())", "Размер > \(g[1]) \(u.uppercased())")))
+            q.chips.append(QChip(icon: "arrow.up.right.square", text: T("Hajmi > \(g[1]) \(u.uppercased())", "Size over \(g[1]) \(u.uppercased())", "Размер > \(g[1]) \(u.uppercased())")))
         }
         if let g = take(#"(?:last|past|oxirgi|последние|за)\s+(\d+)\s*(days?|d|kun\w*|дн\w*|weeks?|hafta\w*|недел\w*|months?|oy\w*|месяц\w*|years?|yil\w*|год\w*|лет)"#, from: &s) {
             let n = Int(g[1]) ?? 1
@@ -99,35 +99,35 @@ enum QueryParser {
             else { per = 1 }
             let days = n * per
             q.since = cal.date(byAdding: .day, value: -days, to: sod)
-            q.chips.append(Chip(icon: "calendar", text: T("Oxirgi \(days) kun", "Last \(days) days", "Последние \(days) дн.")))
+            q.chips.append(QChip(icon: "calendar", text: T("Oxirgi \(days) kun", "Last \(days) days", "Последние \(days) дн.")))
         } else if let g = take(#"(?:last|past|oxirgi|последн\w+)\s+(week|hafta\w*|неделю|month|oy|месяц|year|yil|год)"#, from: &s) {
             let u = g[1].lowercased()
             let days = (u.hasPrefix("w") || u.hasPrefix("h") || u.hasPrefix("н")) ? 7 : ((u.hasPrefix("m") || u.hasPrefix("o") || u.hasPrefix("м")) ? 30 : 365)
             q.since = cal.date(byAdding: .day, value: -days, to: sod)
-            q.chips.append(Chip(icon: "calendar", text: T("Oxirgi \(days) kun", "Last \(days) days", "Последние \(days) дн.")))
+            q.chips.append(QChip(icon: "calendar", text: T("Oxirgi \(days) kun", "Last \(days) days", "Последние \(days) дн.")))
         } else if take(#"\b(?:yesterday|kecha|вчера)\b"#, from: &s) != nil {
             q.since = cal.date(byAdding: .day, value: -1, to: sod)
-            q.chips.append(Chip(icon: "calendar", text: T("Keça", "Since yesterday", "Со вчера")))
+            q.chips.append(QChip(icon: "calendar", text: T("Keça", "Since yesterday", "Со вчера")))
         } else if take(#"(?<![\p{L}])(?:today|bugun|сегодня)(?![\p{L}])"#, from: &s) != nil {
             q.since = sod
-            q.chips.append(Chip(icon: "calendar", text: T("Bugun", "Today", "Сегодня")))
+            q.chips.append(QChip(icon: "calendar", text: T("Bugun", "Today", "Сегодня")))
         }
         if let g = take(#"(?<![\p{L}])(?:in|в|ichida)\s+(\S+)"#, from: &s) {
             q.folderName = g[1]
-            q.chips.append(Chip(icon: "folder", text: T("Papka: \(g[1])", "In \(g[1])", "В папке: \(g[1])")))
+            q.chips.append(QChip(icon: "folder", text: T("Papka: \(g[1])", "In \(g[1])", "В папке: \(g[1])")))
         }
         for w in s.split(separator: " ").map(String.init) where !w.isEmpty {
             if knownExts.contains(w) || (w.hasPrefix(".") && knownExts.contains(String(w.dropFirst()))) {
                 let e = w.hasPrefix(".") ? String(w.dropFirst()) : w
-                if !q.exts.contains(e) { q.exts.append(e); q.chips.append(Chip(icon: "doc", text: T("Turi: \(e.uppercased())", "Kind is \(e.uppercased())", "Тип: \(e.uppercased())"))) }
+                if !q.exts.contains(e) { q.exts.append(e); q.chips.append(QChip(icon: "doc", text: T("Turi: \(e.uppercased())", "Kind is \(e.uppercased())", "Тип: \(e.uppercased())"))) }
             } else if let t = typeWords[w] {
-                if !q.types.contains(t) { q.types.append(t); q.chips.append(Chip(icon: "doc", text: T("Turi: \(w)", "Kind is \(w)", "Тип: \(w)"))) }
+                if !q.types.contains(t) { q.types.append(t); q.chips.append(QChip(icon: "doc", text: T("Turi: \(w)", "Kind is \(w)", "Тип: \(w)"))) }
             } else if folderWords.contains(w) {
                 q.foldersOnly = true
-                q.chips.append(Chip(icon: "folder", text: T("Turi: papka", "Kind is folder", "Тип: папка")))
+                q.chips.append(QChip(icon: "folder", text: T("Turi: papka", "Kind is folder", "Тип: папка")))
             } else {
                 q.words.append(w)
-                q.chips.append(Chip(icon: "textformat", text: T("Nomida: \(w)", "Name contains \(w)", "Имя содержит \(w)")))
+                q.chips.append(QChip(icon: "textformat", text: T("Nomida: \(w)", "Name contains \(w)", "Имя содержит \(w)")))
             }
         }
         return q
@@ -172,7 +172,7 @@ struct PaletteEntry: Identifiable {
 @MainActor
 final class PaletteModel: ObservableObject {
     @Published var text = "" { didSet { if oldValue != text { schedule() } } }
-    @Published var chips: [Chip] = []
+    @Published var chips: [QChip] = []
     @Published var results: [URL] = []
     @Published var jumps: [URL] = []
     @Published var selected = 0
