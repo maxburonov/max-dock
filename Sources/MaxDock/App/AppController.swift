@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if FinderWindow.isOpen { FinderWindow.show(); return true }
         SettingsWindow.show()
         return true
     }
@@ -57,7 +58,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        ConverterWindow.show(files: urls.filter(\.isFileURL))
+        // maxdock://finder?path=… (Dock'dagi Max Finder belgisidan)
+        if let link = urls.first(where: { $0.scheme == "maxdock" }) {
+            guard maxLicensed() else { ActivationWindow.show(); return }
+            let p = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value
+            FinderWindow.show(path: p.map { URL(fileURLWithPath: $0) })
+            return
+        }
+        let local = urls.filter(\.isFileURL)
+        let dirs = local.filter { u in
+            let v = try? u.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+            return v?.isDirectory == true && v?.isPackage != true
+        }
+        if let d = dirs.first {
+            if maxLicensed() && Module.files.isOn { FinderWindow.show(path: d) }
+            else { NSWorkspace.shared.open([d], withApplicationAt: URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"), configuration: NSWorkspace.OpenConfiguration()) }
+            return
+        }
+        ConverterWindow.show(files: local)
     }
 }
 
@@ -219,6 +237,7 @@ final class AppController: NSObject, NSPopoverDelegate {
         case .altTabBack: AltTabController.shared.step(-1)
         case .shelf: ShelfModel.shared.toggle()
         case .menuBarShow: MenuBarHider.shared.revealAll()
+        case .files: FinderWindow.toggle()
         }
     }
 

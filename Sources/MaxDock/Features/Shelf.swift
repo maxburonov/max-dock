@@ -215,7 +215,7 @@ struct ShelfView: View {
                                         .multilineTextAlignment(.center).frame(width: 96)
                                 }
                                 .contextMenu {
-                                    Button(T("Finderʼda körsatiş", "Show in Finder", "Показать в Finder")) { NSWorkspace.shared.activateFileViewerSelecting([u]) }
+                                    Button(T("Finderʼda körsatiş", "Show in Finder", "Показать в Finder")) { RevealInFinder.show([u]) }
                                     Button(T("Javondan oliş", "Remove from shelf", "Убрать с полки")) { m.remove(u) }
                                 }
                             }

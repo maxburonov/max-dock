@@ -161,6 +161,7 @@ struct MenuBarView: View {
             if Module.ocr.isOn { tile(.ocr, nil, HK.ocr) { OCR.capture() } }
             if Module.launcher.isOn { tile(.launcher, nil, HK.launcher) { LauncherController.shared.show() } }
             if Module.converter.isOn { tile(.converter, nil, HK.convert) { ConverterWindow.show(files: []) } }
+            if Module.files.isOn { tile(.files, nil, HK.files) { FinderWindow.show() } }
             if Module.downloads.isOn {
                 tile(.downloads, T("Hozir tartiblaş", "Sort now", "Разложить"), nil) { DownloadsSorter.shared.sort(manual: true) }
             }

@@ -212,7 +212,7 @@ final class DownloadsSorter: ObservableObject {
             : T("\(moved.count) ta fayl tartiblandi", "\(moved.count) files sorted", "Разложено файлов: \(moved.count)")
         Toast.show(title, "Max Dock", icon: "arrow.down.doc.fill", color: Theme.lime,
                    actions: [
-                       ToastAction(title: T("Oçiş", "Open", "Открыть")) { NSWorkspace.shared.activateFileViewerSelecting(moved.map { $0.1 }) },
+                       ToastAction(title: T("Oçiş", "Open", "Открыть")) { RevealInFinder.show(moved.map { $0.1 }) },
                        ToastAction(title: T("Qaytariş", "Undo", "Отменить")) { DownloadsSorter.shared.undo(batch) },
                    ])
     }

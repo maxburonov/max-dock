@@ -50,6 +50,22 @@ for s in 16 32 128 256 512; do
   sips -z $d $d Resources/AppIcon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+rm -rf "$APP/Contents/Resources/Templates"; cp -R Resources/Templates "$APP/Contents/Resources/Templates"
+
+echo "▶ Max Finder yorlig'i…"
+FL="$APP/Contents/Resources/Max Finder.app"
+rm -rf "$FL"; mkdir -p "$FL/Contents/MacOS" "$FL/Contents/Resources"
+swiftc -O -target arm64-apple-macos13.0 Resources/FinderLauncher/main.swift -o "$FL/Contents/MacOS/MaxFinder"
+sed -e "s/__VERSION__/$VERSION/g" Resources/FinderLauncher/Info.plist > "$FL/Contents/Info.plist"
+FSET="build/Finder.iconset"
+rm -rf "$FSET"; mkdir -p "$FSET"
+for s in 16 32 128 256 512; do
+  sips -z $s $s Resources/FinderIcon.png --out "$FSET/icon_${s}x${s}.png" >/dev/null
+  d=$((s*2))
+  sips -z $d $d Resources/FinderIcon.png --out "$FSET/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$FSET" -o "$FL/Contents/Resources/AppIcon.icns"
+rm -rf "$FSET"
 
 strip -x "$APP/Contents/MacOS/MaxDock" || true
 echo "▶ Imzolash ($IDENTITY)…"

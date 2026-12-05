@@ -83,7 +83,7 @@ enum HK: String, CaseIterable, Identifiable {
     case snapLeft, snapRight, snapTop, snapBottom, snapMax, snapCenter
     case snapTL, snapTR, snapBL, snapBR, snapThirdL, snapThirdC, snapThirdR, snapRestore
     case altTab, altTabBack
-    case shelf, menuBarShow
+    case shelf, menuBarShow, files
 
     var id: String { rawValue }
 
@@ -116,6 +116,7 @@ enum HK: String, CaseIterable, Identifiable {
         case .altTabBack: return Hotkey(kVK_Tab, o | s)
         case .shelf: return Hotkey(kVK_ANSI_S, k | o)
         case .menuBarShow: return Hotkey(kVK_ANSI_B, k | o)
+        case .files: return Hotkey(kVK_ANSI_E, k | o)
         }
     }
 
@@ -147,6 +148,7 @@ enum HK: String, CaseIterable, Identifiable {
         case .altTabBack: return T("Oldingi oyna", "Previous window", "Предыдущее окно")
         case .shelf: return T("Fayl javonini oçiş", "Open the file shelf", "Открыть полку файлов")
         case .menuBarShow: return T("Barça yaşirin belgilarni körsatiş", "Show all hidden icons", "Показать все скрытые значки")
+        case .files: return T("Max Finderni oçiş", "Open Max Finder", "Открыть Max Finder")
         }
     }
 
@@ -161,6 +163,7 @@ enum HK: String, CaseIterable, Identifiable {
         case .altTab, .altTabBack: return .altTab
         case .shelf: return .shelf
         case .menuBarShow: return .menuBar
+        case .files: return .files
         default: return .snap
         }
     }
