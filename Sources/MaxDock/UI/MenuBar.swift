@@ -23,7 +23,7 @@ struct MenuBarView: View {
         }
         .padding(16)
         .frame(width: 392)
-        .background(Color(hex: 0x1D1F25))
+        .background(GlassTint())
         .id(lang + (langAuto ? "a" : ""))
     }
 
@@ -35,7 +35,7 @@ struct MenuBarView: View {
             Button { close(); SettingsWindow.show() } label: {
                 Image(systemName: "gearshape").font(.system(size: 15, weight: .medium))
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Color(hex: 0x2D3039)))
+                    .background(Circle().fill(Color.white.opacity(0.20)))
             }.buttonStyle(.plain).foregroundStyle(.white).help(T("Sozlamalar", "Settings", "Настройки"))
         }
     }
@@ -61,7 +61,7 @@ struct MenuBarView: View {
                 Button { awake.toggle() } label: {
                     Tile(tint: awake.on ? Theme.yellow : nil) {
                         HStack(spacing: 12) {
-                            Badge(icon: "cup.and.saucer.fill", color: awake.on ? Theme.yellow : Color(hex: 0x5A5E6A), size: 34)
+                            Badge(icon: "cup.and.saucer.fill", color: awake.on ? Theme.orange : Theme.sand, size: 34)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(T("Mac uxlamasin", "Keep awake", "Не спать")).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
                                 Text(awake.subtitle).font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(1)
@@ -91,14 +91,14 @@ struct MenuBarView: View {
                 let on = d.id == audio.output
                 Button { audio.setOutput(d) } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: d.icon).font(.system(size: 14)).frame(width: 20).foregroundStyle(on ? .white : Theme.muted)
+                        Image(systemName: d.icon).font(.system(size: 14)).frame(width: 20).foregroundStyle(.white)
                         Text(d.name).font(.system(size: 13.5, weight: on ? .semibold : .regular)).lineLimit(1)
                         Spacer()
                         Text(AudioModel.rateText(CA.sampleRate(d.id))).font(.system(size: 11.5)).foregroundStyle(Theme.muted)
-                        if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.toggle) }
+                        if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 9)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? Color(hex: 0x3A3E49) : .clear))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? Theme.accent : .clear))
                     .contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
@@ -113,7 +113,7 @@ struct MenuBarView: View {
                 }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Capsule().fill(Color(hex: 0x343843)))
+                .background(Capsule().fill(Theme.cardHi))
                 Spacer()
                 if audio.rates.count > 1 {
                     Menu {
@@ -125,7 +125,7 @@ struct MenuBarView: View {
                     }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Capsule().fill(Color(hex: 0x343843)))
+                    .background(Capsule().fill(Theme.cardHi))
                 }
             }.padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 2)
         }
@@ -142,9 +142,8 @@ struct MenuBarView: View {
                         Text(m.name).font(.system(size: 12.5, weight: on ? .semibold : .medium)).lineLimit(1)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color(hex: 0x292C34)))
-                    .overlay(Capsule().strokeBorder(Color.clear, lineWidth: 0.5))
-                    .foregroundStyle(on ? Theme.ink : .white)
+                    .background(Capsule().fill(on ? Theme.accent : Theme.card))
+                    .foregroundStyle(.white)
                 }.buttonStyle(.plain)
             }
             Spacer(minLength: 0)

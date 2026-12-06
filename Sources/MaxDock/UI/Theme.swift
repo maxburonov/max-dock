@@ -6,37 +6,41 @@ import AppKit
 enum Theme {
     static func c(_ hex: UInt32) -> Color { Color(nsColor: NSColor(hex: hex)) }
 
-    // macOS 26 uslubidagi tekis ranglar
-    static let brand = c(0x14B8A6)        // firuza — Max Dock
-    static let sky = c(0x0EA5E9)          // Dock ko'rinishlari
-    static let amber = c(0xF59E0B)        // Bufer tarixi
-    static let blue = c(0x3B82F6)         // Alt-Tab
-    static let green = c(0x22C55E)        // Oyna joylash
-    static let orange = c(0xF97316)       // OCR
-    static let coral = c(0xF43F5E)        // Audio
-    static let cyan = c(0x06B6D4)         // Shablonlar, konvertor
-    static let yellow = c(0xEAB308)       // Uyg'oq rejim
-    static let lime = c(0x84CC16)         // Yuklanmalar
-    static let rose = c(0xFB7185)         // Ish rejimlari
-    static let sand = c(0xB7894F)         // Ilova tugmalari
-    static let lightBlue = c(0x60A5FA)    // Tarjima
+    // macOS tizim ranglari (6 ta): ko'k, yashil, to'q sariq, qizil, binafsha, kulrang
+    static let accent = c(0x0A84FF)       // tanlangan qator, asosiy tugma
+    static let brand = accent             // Max Dock
+    static let sky = accent               // Dock ko'rinishlari, Max Finder
+    static let blue = accent              // Alt-Tab, konvertor, tarjima
+    static let lightBlue = accent
+    static let cyan = accent
+    static let green = c(0x30D158)        // Oyna joylash, yuklanmalar, monitor
+    static let orange = c(0xFF9F0A)       // Bufer, OCR, uyg'oq rejim, yorqinlik
+    static let amber = orange
+    static let yellow = orange
+    static let lime = green
+    static let coral = c(0xFF453A)        // Audio, kalendar, YouTube
+    static let rose = c(0xBF5AF2)         // Ish rejimlari (binafsha)
+    static let violet = c(0xBF5AF2)       // Litsenziya
+    static let sand = c(0x8E8E93)         // Ilova tugmalari (kulrang)
+    static let slate = c(0x8E8E93)        // Menyu paneli (kulrang)
     static let toggle = c(0x30D158)       // macOS yashil tugma
-    static let slate = c(0x475569)        // Menyu paneli
-    static let violet = c(0x8B5CF6)       // Litsenziya
 
-    // Tiniq, xiralashtirishsiz yuzalar
-    static let panel = c(0x1C1E24)
-    static let panelTop = c(0x23262E)
-    static let panelBottom = c(0x1B1D23)
-    static let card = c(0x2A2D36)
-    static let cardHi = c(0x3A3E4A)
-    static let stroke = Color.white.opacity(0.12)
+    // Shisha ustidagi tiniq, neytral yuzalar (oq, shaffof)
+    static let tint = Color(red: 16 / 255, green: 32 / 255, blue: 76 / 255)
+    static let panel = Color.clear
+    static let panelTop = Color.clear
+    static let panelBottom = Color.clear
+    static let card = Color.white.opacity(0.14)
+    static let cardHi = Color.white.opacity(0.20)
+    static let stroke = Color.black.opacity(0.22)
     /// Ikkilamchi matn — xira emas, deyarli oq
-    static let muted = Color.white.opacity(0.88)
+    static let muted = Color(hex: 0xE1E7F5)
+    /// O'chirilgan bo'lim nomi — pastroq, lekin o'qiladi
+    static let dim = Color(hex: 0xC9D0E2)
 
     /// Rangli fon ustidagi matn
     static let onAccent = Color.white
-    /// Oq (asosiy) tugma ustidagi matn
+    /// Och fon ustidagi matn
     static let ink = c(0x111111)
 }
 
@@ -113,7 +117,7 @@ extension Module {
         case .monitor: return T("Tizim monitori", "System monitor", "Монитор системы")
         case .shelf: return T("Fayl javoni", "File shelf", "Полка файлов")
         case .calendar: return T("Kalendar", "Calendar", "Календарь")
-        case .displays: return T("Ekran yorqinligi", "Display brightness", "Яркость экранов")
+        case .displays: return T("Yorqinlik", "Brightness", "Яркость")
         case .files: return "Max Finder"
         case .youtube: return T("YouTube vidjet", "YouTube widget", "Виджет YouTube")
         }
@@ -183,14 +187,29 @@ struct VisualEffect: NSViewRepresentable {
     func updateNSView(_ v: NSVisualEffectView, context: Context) { v.material = material }
 }
 
-/// Panel foni: to'q, aniq qirrali, xiralashtirishsiz (orqadagi narsa ko'rinmaydi)
+/// Tiniq shisha: orqa fon ko'rinadi, ustiga yengil ko'k tus (xiralik yo'q)
+struct GlassTint: View {
+    var body: some View { Theme.tint.opacity(0.34) }
+}
+
+/// Suzuvchi panellar (launcher, bufer, Alt-Tab...) foni: to'q, aniq qirrali
 struct GlassBackground: View {
     var radius: CGFloat = 28
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        LinearGradient(colors: [Theme.panelTop, Theme.panelBottom], startPoint: .top, endPoint: .bottom)
+        LinearGradient(colors: [Color(hex: 0x23262E), Color(hex: 0x1B1D23)], startPoint: .top, endPoint: .bottom)
             .clipShape(shape)
             .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+    }
+}
+
+/// Sozlamalar oynasi foni: haqiqiy shisha (orqa fon ko'rinadi) + yengil ko'k tus
+struct LiquidGlass: View {
+    var body: some View {
+        ZStack {
+            VisualEffect(material: .hudWindow)
+            GlassTint()
+        }.ignoresSafeArea()
     }
 }
 
@@ -208,13 +227,13 @@ extension View {
 
     /// macOS 27 uslubi: tekis rang, oq hoshiyasiz
     func flatCard(_ pad: CGFloat = 12, radius: CGFloat = 20) -> some View {
-        padding(pad).background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color(hex: 0x292C34)))
+        padding(pad).background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.card))
     }
 
     func card(_ pad: CGFloat = 12, radius: CGFloat = 20) -> some View {
         padding(pad)
             .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.black.opacity(0.18), lineWidth: 1))
     }
 }
 
@@ -235,7 +254,7 @@ struct Badge: View {
     var size: CGFloat = 24
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-            .fill(color)
+            .fill(LinearGradient(colors: [color.opacity(0.88), color], startPoint: .top, endPoint: .bottom))
             .frame(width: size, height: size)
             .overlay(Image(systemName: icon)
                 .font(.system(size: size * 0.52, weight: .semibold))
@@ -271,8 +290,8 @@ private struct AccentLabel: View {
             .font(.system(size: 13, weight: .semibold))
             .lineLimit(1)
             .padding(.horizontal, 18).padding(.vertical, 8)
-            .background(Capsule().fill(color ?? Color.white).opacity(configuration.isPressed ? 0.75 : 1))
-            .foregroundStyle(color == nil ? Theme.ink : Color.white)
+            .background(Capsule().fill(color ?? Theme.accent).opacity(configuration.isPressed ? 0.75 : 1))
+            .foregroundStyle(Color.white)
             .fixedSize()
             .opacity(enabled ? 1 : 0.45)
     }
@@ -284,8 +303,7 @@ struct GhostButtonStyle: ButtonStyle {
             .font(.system(size: 12.5, weight: .medium))
             .lineLimit(1)
             .padding(.horizontal, 14).padding(.vertical, 7)
-            .background(Capsule().fill(configuration.isPressed ? Color(white: 0.30) : Theme.cardHi))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
+            .background(Capsule().fill(configuration.isPressed ? Color.white.opacity(0.28) : Theme.cardHi))
             .foregroundStyle(.white)
             .fixedSize()
     }
@@ -302,9 +320,8 @@ struct Chip: View {
             .lineLimit(1)
             .padding(.horizontal, 13).padding(.vertical, 6)
             .frame(maxWidth: fill ? .infinity : nil)
-            .background(Capsule().fill(on ? Color.white : Theme.cardHi))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(on ? 0 : 0.16), lineWidth: 0.5))
-            .foregroundStyle(on ? Theme.ink : .white)
+            .background(Capsule().fill(on ? Theme.accent : Theme.cardHi))
+            .foregroundStyle(Color.white)
     }
 }
 
@@ -315,7 +332,7 @@ struct Tile<Content: View>: View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12).padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(tint.map { $0.opacity(0.28) } ?? Color(hex: 0x292C34)))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(tint.map { $0.opacity(0.34) } ?? Theme.card))
     }
 }
 

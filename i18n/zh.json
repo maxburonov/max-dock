@@ -79,7 +79,6 @@
  "Device, sample rate and mic": "设备、采样率和麦克风",
  "Didn't get that — e.g. “tomorrow 3pm studio”": "没看懂 — 例如：“明天下午3点 录音棚”",
  "Dim automatically at sunset": "日落时自动调暗",
- "Display brightness": "显示器亮度",
  "Displays": "显示器",
  "Dock previews": "Dock 预览",
  "Documents": "文稿",
@@ -640,5 +639,6 @@
  "CLIPBOARD & FILES": "剪贴板与文件",
  "LAUNCH": "启动",
  "WIDGETS": "小组件",
- "WINDOWS": "窗口"
+ "WINDOWS": "窗口",
+ "Search settings": "搜索设置"
 }

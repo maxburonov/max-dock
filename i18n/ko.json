@@ -79,7 +79,6 @@
  "Device, sample rate and mic": "장치, 샘플 레이트, 마이크",
  "Didn't get that — e.g. “tomorrow 3pm studio”": "이해하지 못했습니다 — 예: “내일 오후 3시 스튜디오”",
  "Dim automatically at sunset": "해 질 녘에 자동으로 어둡게",
- "Display brightness": "디스플레이 밝기",
  "Displays": "디스플레이",
  "Dock previews": "Dock 미리보기",
  "Documents": "문서",
@@ -640,5 +639,6 @@
  "CLIPBOARD & FILES": "클립보드 및 파일",
  "LAUNCH": "실행",
  "WIDGETS": "위젯",
- "WINDOWS": "윈도우"
+ "WINDOWS": "윈도우",
+ "Search settings": "설정 검색"
 }

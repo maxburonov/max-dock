@@ -31,8 +31,8 @@ enum SettingsWindow {
             w.title = "Max Dock"
             w.isReleasedWhenClosed = false
             w.appearance = NSAppearance(named: .darkAqua)
-            w.isOpaque = true
-            w.backgroundColor = NSColor(hex: 0x15171C)
+            w.isOpaque = false
+            w.backgroundColor = .clear
             w.isMovableByWindowBackground = true
             w.minSize = NSSize(width: 860, height: 560)
             w.contentView = NSHostingView(rootView: SettingsView().environment(\.colorScheme, .dark).langDirection())
@@ -50,6 +50,7 @@ struct SettingsView: View {
     @AppStorage("lang") var lang = Lang.systemDefault.rawValue
     @AppStorage("langAuto") var langAuto = false
     @State var tick = 0   // modul yoqilganda qayta chizish
+    @State var query = ""
 
     var body: some View {
         HStack(spacing: 0) {
@@ -64,7 +65,7 @@ struct SettingsView: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 860, minHeight: 560)
-        .background(Color(hex: 0x16181D).ignoresSafeArea())
+        .background(LiquidGlass())
         .langDirection()
         .id(lang + (langAuto ? "a" : ""))
     }
@@ -81,17 +82,48 @@ struct SettingsView: View {
         ]
     }
 
+    var matches: [Module] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return [] }
+        return Self.groups(lang).flatMap { $0.modules }.filter {
+            $0.title.lowercased().contains(q) || $0.subtitle.lowercased().contains(q)
+        }
+    }
+
+    var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.muted)
+            TextField(T("Sozlamalardan izlaş", "Search settings", "Поиск по настройкам"), text: $query)
+                .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(.white)
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+                }.buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.cardHi))
+        .padding(.horizontal, 10).padding(.bottom, 6)
+    }
+
     var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: 46)   // oyna tugmalari uchun joy
+            searchField
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 1) {
-                    row(.general, icon: "gearshape.fill", color: Color(white: 0.45), title: T("Umumiy", "General", "Общие"), module: nil)
-                    // Guruh sarlavhalari til o'zgarganda yangilansin
-                    ForEach(Array(Self.groups(lang).enumerated()), id: \.offset) { _, g in
-                        Text(g.title).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Color(hex: 0x8A90A0))
-                            .padding(.leading, 14).padding(.top, 14).padding(.bottom, 4)
-                        ForEach(g.modules) { m in
+                    if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                        row(.general, icon: "gearshape.fill", color: Theme.sand, title: T("Umumiy", "General", "Общие"), module: nil)
+                        // Guruh sarlavhalari til o'zgarganda yangilansin
+                        ForEach(Array(Self.groups(lang).enumerated()), id: \.offset) { _, g in
+                            Text(g.title).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.muted)
+                                .padding(.leading, 14).padding(.top, 14).padding(.bottom, 4)
+                            ForEach(g.modules) { m in
+                                row(.module(m), icon: m.icon, color: m.color, title: m.title, module: m)
+                            }
+                        }
+                    } else {
+                        ForEach(matches) { m in
                             row(.module(m), icon: m.icon, color: m.color, title: m.title, module: m)
                         }
                     }
@@ -101,8 +133,8 @@ struct SettingsView: View {
         }
         .frame(width: 250)
         .frame(maxHeight: .infinity)
-        .background(Color(hex: 0x1C1E24).ignoresSafeArea())
-        .overlay(alignment: .trailing) { Rectangle().fill(Color.black.opacity(0.45)).frame(width: 1).ignoresSafeArea() }
+        .background(Color.black.opacity(0.14).ignoresSafeArea())
+        .overlay(alignment: .trailing) { Rectangle().fill(Color.black.opacity(0.35)).frame(width: 1).ignoresSafeArea() }
     }
 
     func row(_ p: SettingsPage, icon: String, color: Color, title: String, module: Module?) -> some View {
@@ -111,19 +143,11 @@ struct SettingsView: View {
         return HStack(spacing: 10) {
             Badge(icon: icon, color: color, size: 24)
             Text(title).font(.system(size: 13, weight: sel ? .semibold : .regular)).lineLimit(1)
-            if let m = module, Module.fresh.contains(m) {
-                Text(T("YANGI", "NEW", "НОВОЕ")).font(.system(size: 9.5, weight: .bold))
-                    .padding(.horizontal, 5).padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(Color(hex: 0x14532D)))
-                    .foregroundStyle(Color(hex: 0xBBF7D0))
-            }
+                .foregroundStyle(sel ? Color.white : (on ? Color.white : Theme.dim))
             Spacer()
-            if module != nil {
-                Circle().fill(on ? Theme.toggle : Color.white.opacity(0.22)).frame(width: 7, height: 7)
-            }
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(sel ? Theme.cardHi : .clear))
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(sel ? Theme.accent : .clear))
         .contentShape(Rectangle())
         .onTapGesture { nav.page = p }
     }
@@ -150,8 +174,8 @@ struct SettingsGroup<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { content() }
             .padding(.horizontal, 18).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(hex: 0x22252C)))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.black.opacity(0.30), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.black.opacity(0.22), lineWidth: 1))
     }
 }
 
@@ -209,7 +233,7 @@ struct GeneralPage: View {
                     Button { langAuto = false; lang = l.rawValue } label: {
                         HStack(spacing: 12) {
                             Text(l.code).font(.system(size: 11, weight: .bold, design: .monospaced))
-                                .frame(width: 34, height: 24).background(RoundedRectangle(cornerRadius: 6).fill(Color.black))
+                                .frame(width: 34, height: 24).background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.35)))
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(l.title).font(.system(size: 14, weight: .semibold))
                                 Text(l.englishName).font(.system(size: 11.5)).foregroundStyle(Theme.muted)
@@ -219,7 +243,7 @@ struct GeneralPage: View {
                         }
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? Theme.cardHi : Theme.card))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(on ? Color.white : Color.white.opacity(0.08), lineWidth: on ? 1.5 : 1))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(on ? Theme.accent : Color.black.opacity(0.18), lineWidth: on ? 2 : 1))
                         .contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }

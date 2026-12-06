@@ -79,7 +79,6 @@
  "Device, sample rate and mic": "الجهاز ومعدل العينة والميكروفون",
  "Didn't get that — e.g. “tomorrow 3pm studio”": "لم أفهم — مثلًا: «غدًا 15:00 الاستوديو»",
  "Dim automatically at sunset": "التعتيم تلقائيًا عند الغروب",
- "Display brightness": "سطوع الشاشة",
  "Displays": "الشاشات",
  "Dock previews": "معاينات Dock",
  "Documents": "المستندات",
@@ -640,5 +639,6 @@
  "CLIPBOARD & FILES": "الحافظة والملفات",
  "LAUNCH": "التشغيل",
  "WIDGETS": "الويدجت",
- "WINDOWS": "النوافذ"
+ "WINDOWS": "النوافذ",
+ "Search settings": "بحث في الإعدادات"
 }

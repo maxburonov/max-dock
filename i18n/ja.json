@@ -79,7 +79,6 @@
  "Device, sample rate and mic": "デバイス、サンプルレート、マイク",
  "Didn't get that — e.g. “tomorrow 3pm studio”": "理解できませんでした — 例：「明日 15:00 スタジオ」",
  "Dim automatically at sunset": "日没時に自動で暗くする",
- "Display brightness": "ディスプレイの輝度",
  "Displays": "ディスプレイ",
  "Dock previews": "Dock プレビュー",
  "Documents": "書類",
@@ -640,5 +639,6 @@
  "CLIPBOARD & FILES": "クリップボードとファイル",
  "LAUNCH": "起動",
  "WIDGETS": "ウィジェット",
- "WINDOWS": "ウィンドウ"
+ "WINDOWS": "ウィンドウ",
+ "Search settings": "設定を検索"
 }

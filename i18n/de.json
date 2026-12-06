@@ -79,7 +79,6 @@
  "Device, sample rate and mic": "Gerät, Abtastrate und Mikrofon",
  "Didn't get that — e.g. “tomorrow 3pm studio”": "Nicht verstanden — z. B. „morgen 15 Uhr Studio“",
  "Dim automatically at sunset": "Bei Sonnenuntergang automatisch dimmen",
- "Display brightness": "Bildschirmhelligkeit",
  "Displays": "Bildschirme",
  "Dock previews": "Dock-Vorschauen",
  "Documents": "Dokumente",
@@ -640,5 +639,6 @@
  "CLIPBOARD & FILES": "ZWISCHENABLAGE & DATEIEN",
  "LAUNCH": "START",
  "WIDGETS": "WIDGETS",
- "WINDOWS": "FENSTER"
+ "WINDOWS": "FENSTER",
+ "Search settings": "Einstellungen durchsuchen"
 }

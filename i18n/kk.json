@@ -79,7 +79,6 @@
  "Device, sample rate and mic": "Құрылғы, дискреттеу жиілігі және микрофон",
  "Didn't get that — e.g. “tomorrow 3pm studio”": "Түсінбедім — мысалы: «ертең 15:00 студия»",
  "Dim automatically at sunset": "Күн батқанда автоматты күңгірттеу",
- "Display brightness": "Экран жарықтығы",
  "Displays": "Экрандар",
  "Dock previews": "Dock алдын ала қарауы",
  "Documents": "Құжаттар",
@@ -640,5 +639,6 @@
  "CLIPBOARD & FILES": "БУФЕР ЖӘНЕ ФАЙЛДАР",
  "LAUNCH": "ІСКЕ ҚОСУ",
  "WIDGETS": "ВИДЖЕТТЕР",
- "WINDOWS": "ТЕРЕЗЕЛЕР"
+ "WINDOWS": "ТЕРЕЗЕЛЕР",
+ "Search settings": "Параметрлерді іздеу"
 }
