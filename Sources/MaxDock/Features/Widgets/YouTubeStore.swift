@@ -1,29 +1,52 @@
 import AppKit
 import Security
 
-// MARK: - Kalit (Keychain)
+// MARK: - Kalit
+// Kalit Keychain'da emas, faqat sizga ochiq faylda (0600) turadi: Keychain har safar Mac yoqilganda
+// parol so'rar edi. Kalit YouTube Data API v3 bilan cheklangan va faqat ochiq statistikani o'qiydi.
 
 enum YTKeychain {
     private static let service = "uz.max.dock.youtube"
     private static let account = "apikey"
 
+    private static var fileURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Max Dock/youtube.key")
+    }
+
     static func get() -> String {
+        if let s = try? String(contentsOf: fileURL, encoding: .utf8) {
+            return s.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return migrate()
+    }
+
+    /// Eski versiyada Keychain'ga yozilgan kalit bo'lsa, so'rovsiz (jim) ko'chiradi
+    private static func migrate() -> String {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecReturnData as String: true,
-                                kSecMatchLimit as String: kSecMatchLimitOne]
+                                kSecMatchLimit as String: kSecMatchLimitOne,
+                                kSecUseAuthenticationUI as String: kSecUseAuthenticationUIFail]
         var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return "" }
-        return String(data: d, encoding: .utf8) ?? ""
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data,
+              let v = String(data: d, encoding: .utf8), !v.isEmpty else { return "" }
+        write(v)
+        let del: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                  kSecAttrAccount as String: account,
+                                  kSecUseAuthenticationUI as String: kSecUseAuthenticationUIFail]
+        SecItemDelete(del as CFDictionary)
+        return v
+    }
+
+    private static func write(_ v: String) {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? v.data(using: .utf8)?.write(to: fileURL, options: .atomic)
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
     }
 
     static func set(_ v: String) {
-        let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                   kSecAttrAccount as String: account]
-        SecItemDelete(base as CFDictionary)
-        guard !v.isEmpty, let d = v.data(using: .utf8) else { return }
-        var add = base
-        add[kSecValueData as String] = d
-        SecItemAdd(add as CFDictionary, nil)
+        if v.isEmpty { try? FileManager.default.removeItem(at: fileURL) } else { write(v) }
     }
 }
 
