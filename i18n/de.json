@@ -635,5 +635,10 @@
  "subscribers": "Abonnenten",
  "total": "gesamt",
  "updated": "aktualisiert",
- "views · 60 min": "Aufrufe · 60 Min."
+ "views · 60 min": "Aufrufe · 60 Min.",
+ "AUDIO & MAC": "AUDIO & MAC",
+ "CLIPBOARD & FILES": "ZWISCHENABLAGE & DATEIEN",
+ "LAUNCH": "START",
+ "WIDGETS": "WIDGETS",
+ "WINDOWS": "FENSTER"
 }

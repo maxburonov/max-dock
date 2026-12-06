@@ -33,7 +33,7 @@ final class FilesPrefsModel: ObservableObject {
     func setDefaultViewer(_ on: Bool) {
         FinderIntegration.setDefaultViewer(on) { ok in
             self.defaultViewer = FinderIntegration.isDefaultViewer
-            if !ok { Toast.show(T("Özgartirib bölmadi", "Couldn’t change it", "Не удалось изменить"), nil, icon: "exclamationmark.triangle.fill", color: Theme.amber) }
+            if !ok { Toast.show(T("Özgartirib bölmadi", "Couldn’t change it", "Не удалось изменить"), FinderIntegration.lastError, icon: "exclamationmark.triangle.fill", color: Theme.amber) }
         }
     }
 

@@ -23,19 +23,19 @@ struct MenuBarView: View {
         }
         .padding(16)
         .frame(width: 392)
-        .background(Color(hex: 0x17191E))
+        .background(Color(hex: 0x1D1F25))
         .id(lang + (langAuto ? "a" : ""))
     }
 
     var header: some View {
         HStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 32, height: 32)
-            Text("Max Dock").font(.system(size: 17, weight: .bold))
+            Text("Max Dock").font(.system(size: 18, weight: .semibold))
             Spacer()
             Button { close(); SettingsWindow.show() } label: {
                 Image(systemName: "gearshape").font(.system(size: 15, weight: .medium))
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(Color.white.opacity(0.10)))
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Color(hex: 0x2D3039)))
             }.buttonStyle(.plain).foregroundStyle(.white).help(T("Sozlamalar", "Settings", "Настройки"))
         }
     }
@@ -46,8 +46,8 @@ struct MenuBarView: View {
             if Module.audio.isOn {
                 Button { audio.toggleMic() } label: {
                     Tile(tint: audio.micMuted ? Theme.coral : nil) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Badge(icon: audio.micMuted ? "mic.slash.fill" : "mic.fill", color: audio.micMuted ? Theme.coral : Theme.green, size: 32)
+                        HStack(spacing: 12) {
+                            Badge(icon: audio.micMuted ? "mic.slash.fill" : "mic.fill", color: audio.micMuted ? Theme.coral : Theme.green, size: 34)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(audio.micMuted ? T("Mikrofon öçiq", "Mic muted", "Микрофон выкл.") : T("Mikrofon yoniq", "Mic on", "Микрофон вкл."))
                                     .font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
@@ -60,8 +60,8 @@ struct MenuBarView: View {
             if Module.awake.isOn {
                 Button { awake.toggle() } label: {
                     Tile(tint: awake.on ? Theme.yellow : nil) {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Badge(icon: "cup.and.saucer.fill", color: awake.on ? Theme.yellow : Color.white.opacity(0.22), size: 32)
+                        HStack(spacing: 12) {
+                            Badge(icon: "cup.and.saucer.fill", color: awake.on ? Theme.yellow : Color(hex: 0x5A5E6A), size: 34)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(T("Mac uxlamasin", "Keep awake", "Не спать")).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
                                 Text(awake.subtitle).font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(1)
@@ -98,7 +98,7 @@ struct MenuBarView: View {
                         if on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.toggle) }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 9)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? Color.white.opacity(0.14) : .clear))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(on ? Color(hex: 0x3A3E49) : .clear))
                     .contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
@@ -113,7 +113,7 @@ struct MenuBarView: View {
                 }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Capsule().fill(Color.white.opacity(0.10)))
+                .background(Capsule().fill(Color(hex: 0x343843)))
                 Spacer()
                 if audio.rates.count > 1 {
                     Menu {
@@ -125,11 +125,11 @@ struct MenuBarView: View {
                     }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     .padding(.horizontal, 12).padding(.vertical, 6)
-                    .background(Capsule().fill(Color.white.opacity(0.10)))
+                    .background(Capsule().fill(Color(hex: 0x343843)))
                 }
             }.padding(.horizontal, 6).padding(.top, 6).padding(.bottom, 2)
         }
-        .card(8)
+        .flatCard(8)
     }
 
     var modesRow: some View {
@@ -142,8 +142,8 @@ struct MenuBarView: View {
                         Text(m.name).font(.system(size: 12.5, weight: on ? .semibold : .medium)).lineLimit(1)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color.white.opacity(0.10)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(on ? 0 : 0.16), lineWidth: 0.5))
+                    .background(Capsule().fill(on ? Color.white.opacity(0.92) : Color(hex: 0x292C34)))
+                    .overlay(Capsule().strokeBorder(Color.clear, lineWidth: 0.5))
                     .foregroundStyle(on ? Theme.ink : .white)
                 }.buttonStyle(.plain)
             }
@@ -180,12 +180,12 @@ struct MenuBarView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { action() }
         } label: {
             Tile {
-                VStack(alignment: .leading, spacing: 10) {
-                    ModuleBadge(module: m, size: 32)
+                HStack(spacing: 12) {
+                    ModuleBadge(module: m, size: 34)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(m.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                        Text(m.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
                         Text([sub, hk?.key?.display].compactMap { $0 }.joined(separator: " · "))
-                            .font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(1)
+                            .font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.85)
                     }
                 }
             }

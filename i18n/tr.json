@@ -635,5 +635,10 @@
  "subscribers": "abone",
  "total": "toplam",
  "updated": "güncellendi",
- "views · 60 min": "görüntüleme · 60 dk"
+ "views · 60 min": "görüntüleme · 60 dk",
+ "AUDIO & MAC": "SES VE MAC",
+ "CLIPBOARD & FILES": "PANO VE DOSYALAR",
+ "LAUNCH": "BAŞLAT",
+ "WIDGETS": "WIDGET’LAR",
+ "WINDOWS": "PENCERELER"
 }

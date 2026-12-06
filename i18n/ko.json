@@ -635,5 +635,10 @@
  "subscribers": "구독자",
  "total": "합계",
  "updated": "업데이트됨",
- "views · 60 min": "조회수 · 60분"
+ "views · 60 min": "조회수 · 60분",
+ "AUDIO & MAC": "오디오 및 MAC",
+ "CLIPBOARD & FILES": "클립보드 및 파일",
+ "LAUNCH": "실행",
+ "WIDGETS": "위젯",
+ "WINDOWS": "윈도우"
 }
