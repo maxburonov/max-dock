@@ -68,6 +68,7 @@ extension Module {
         case .displays: return Theme.amber
         case .files: return Theme.sky
         case .youtube: return Theme.coral
+        case .ntfs: return Theme.accent
         }
     }
 
@@ -94,6 +95,7 @@ extension Module {
         case .displays: return "sun.max.fill"
         case .files: return "folder.fill"
         case .youtube: return "play.rectangle.fill"
+        case .ntfs: return "externaldrive.fill"
         }
     }
 
@@ -120,6 +122,7 @@ extension Module {
         case .displays: return T("Yorqinlik", "Brightness", "Яркость")
         case .files: return "Max Finder"
         case .youtube: return T("YouTube vidjet", "YouTube widget", "Виджет YouTube")
+        case .ntfs: return T("NTFS disklar", "NTFS drives", "NTFS-диски")
         }
     }
 
@@ -166,6 +169,9 @@ extension Module {
         case .youtube: return T("Kanallaringiz körişlari iş stolida: oxirgi 60 daqiqa va 48 soat · vidjetlar",
                                 "Your channels’ views on the desktop: last 60 minutes and 48 hours · widgets",
                                 "Просмотры ваших каналов на рабочем столе: 60 минут и 48 часов · виджеты")
+        case .ntfs: return T("Windows (NTFS) disklariga Macʼdan yoziş · Tuxera örnini bosadi",
+                             "Write to Windows (NTFS) drives from your Mac · replaces Tuxera",
+                             "Запись на диски Windows (NTFS) с Mac · вместо Tuxera")
         }
     }
 }

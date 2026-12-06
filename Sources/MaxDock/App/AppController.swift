@@ -195,6 +195,7 @@ final class AppController: NSObject, NSPopoverDelegate {
         Module.calendar.isOn ? CalendarBar.shared.start() : CalendarBar.shared.stop()
         Module.displays.isOn ? DisplaysModel.shared.start() : DisplaysModel.shared.stop()
         Module.youtube.isOn ? YouTubeWidgets.shared.start() : YouTubeWidgets.shared.stop()
+        Module.ntfs.isOn ? NTFSManager.shared.start() : NTFSManager.shared.stop()
         updateStatusIcon()
     }
 

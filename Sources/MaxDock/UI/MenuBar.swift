@@ -9,6 +9,7 @@ struct MenuBarView: View {
     @ObservedObject var awake = AwakeModel.shared
     @ObservedObject var modes = ModesStore.shared
     @ObservedObject var clip = ClipboardStore.shared
+    @ObservedObject var ntfs = NTFSManager.shared
     @AppStorage("lang") var lang = Lang.systemDefault.rawValue
     @AppStorage("langAuto") var langAuto = false
 
@@ -162,6 +163,11 @@ struct MenuBarView: View {
             if Module.converter.isOn { tile(.converter, nil, HK.convert) { ConverterWindow.show(files: []) } }
             if Module.files.isOn { tile(.files, nil, HK.files) { FinderWindow.show() } }
             if Module.youtube.isOn { tile(.youtube, nil, HK.youtube) { YouTubeWidgets.shared.toggle() } }
+            if Module.ntfs.isOn && !ntfs.readOnly.isEmpty {
+                tile(.ntfs, T("\(ntfs.readOnly.count) ta · yozişni yoqiş", "\(ntfs.readOnly.count) · enable writing", "\(ntfs.readOnly.count) · включить запись"), nil) {
+                    if NTFSManager.shared.ready { NTFSManager.shared.enableAll() } else { SettingsWindow.show(.module(.ntfs)) }
+                }
+            }
             if Module.downloads.isOn {
                 tile(.downloads, T("Hozir tartiblaş", "Sort now", "Разложить"), nil) { DownloadsSorter.shared.sort(manual: true) }
             }
