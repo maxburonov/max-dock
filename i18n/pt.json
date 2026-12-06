@@ -79,7 +79,6 @@
  "Device, sample rate and mic": "Dispositivo, taxa de amostragem e microfone",
  "Didn't get that — e.g. “tomorrow 3pm studio”": "Não entendi — ex.: “amanhã 15h estúdio”",
  "Dim automatically at sunset": "Escurecer automaticamente ao pôr do sol",
- "Display brightness": "Brilho da tela",
  "Displays": "Telas",
  "Dock previews": "Prévias do Dock",
  "Documents": "Documentos",
@@ -640,5 +639,6 @@
  "CLIPBOARD & FILES": "ÁREA DE TRANSFERÊNCIA E ARQUIVOS",
  "LAUNCH": "INICIAR",
  "WIDGETS": "WIDGETS",
- "WINDOWS": "JANELAS"
+ "WINDOWS": "JANELAS",
+ "Search settings": "Pesquisar ajustes"
 }

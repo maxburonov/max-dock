@@ -25,7 +25,7 @@
  "Bottom half": "निचला आधा",
  "Bottom-left quarter": "नीचे-बायाँ चौथाई",
  "Bottom-right quarter": "नीचे-दायाँ चौथाई",
- "Brightness": "ब्राइटनेस",
+ "Brightness": "चमक",
  "Brightness keys control external monitors too": "ब्राइटनेस कुंजियाँ बाहरी मॉनिटर भी नियंत्रित करें",
  "Built-in": "बिल्ट-इन",
  "CONVERT TO": "इसमें बदलें",
@@ -79,7 +79,6 @@
  "Device, sample rate and mic": "डिवाइस, सैंपल रेट और माइक",
  "Didn't get that — e.g. “tomorrow 3pm studio”": "समझ नहीं आया — जैसे “कल दोपहर 3 बजे स्टूडियो”",
  "Dim automatically at sunset": "सूर्यास्त पर अपने-आप मद्धम करें",
- "Display brightness": "डिस्प्ले ब्राइटनेस",
  "Displays": "डिस्प्ले",
  "Dock previews": "Dock प्रीव्यू",
  "Documents": "दस्तावेज़",
@@ -640,5 +639,6 @@
  "CLIPBOARD & FILES": "क्लिपबोर्ड और फ़ाइलें",
  "LAUNCH": "लॉन्च",
  "WIDGETS": "विजेट",
- "WINDOWS": "विंडो"
+ "WINDOWS": "विंडो",
+ "Search settings": "सेटिंग्स खोजें"
 }

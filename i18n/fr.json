@@ -79,7 +79,6 @@
  "Device, sample rate and mic": "Appareil, fréquence d’échantillonnage et micro",
  "Didn't get that — e.g. “tomorrow 3pm studio”": "Pas compris — p. ex. « demain 15h studio »",
  "Dim automatically at sunset": "Baisser automatiquement au coucher du soleil",
- "Display brightness": "Luminosité des écrans",
  "Displays": "Écrans",
  "Dock previews": "Aperçus du Dock",
  "Documents": "Documents",
@@ -640,5 +639,6 @@
  "CLIPBOARD & FILES": "PRESSE-PAPIERS ET FICHIERS",
  "LAUNCH": "LANCEMENT",
  "WIDGETS": "WIDGETS",
- "WINDOWS": "FENÊTRES"
+ "WINDOWS": "FENÊTRES",
+ "Search settings": "Rechercher dans les réglages"
 }

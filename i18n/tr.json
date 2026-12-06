@@ -79,7 +79,6 @@
  "Device, sample rate and mic": "Aygıt, örnekleme hızı ve mikrofon",
  "Didn't get that — e.g. “tomorrow 3pm studio”": "Anlaşılamadı — örn. “yarın 15:00 stüdyo”",
  "Dim automatically at sunset": "Gün batımında otomatik karart",
- "Display brightness": "Ekran parlaklığı",
  "Displays": "Ekranlar",
  "Dock previews": "Dock önizlemeleri",
  "Documents": "Belgeler",
@@ -640,5 +639,6 @@
  "CLIPBOARD & FILES": "PANO VE DOSYALAR",
  "LAUNCH": "BAŞLAT",
  "WIDGETS": "WIDGET’LAR",
- "WINDOWS": "PENCERELER"
+ "WINDOWS": "PENCERELER",
+ "Search settings": "Ayarlarda ara"
 }
