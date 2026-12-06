@@ -665,5 +665,17 @@
  "Writable": "可写入",
  "Write to Windows (NTFS) drives from your Mac · replaces Tuxera": "在 Mac 上写入 Windows (NTFS) 磁盘 · 替代 Tuxera",
  "Writing enabled for “{0}”": "已为“{0}”启用写入",
- "{0} · enable writing": "{0} · 启用写入"
+ "{0} · enable writing": "{0} · 启用写入",
+ "Copy error": "复制错误",
+ "Couldn't enable writing. Check that the drive isn't busy and the driver is installed correctly. You can copy the error text.": "无法启用写入。请检查磁盘是否被占用，以及驱动是否已正确安装。你可以复制错误文本。",
+ "Couldn't repair the drive. Try running chkdsk in Windows.": "无法修复磁盘。请在 Windows 中尝试 chkdsk。",
+ "Drive checked": "磁盘已检查",
+ "Mount": "挂载",
+ "Mount anyway": "仍然挂载",
+ "Mount anyway?": "仍要挂载吗？",
+ "Repair": "修复",
+ "The saved Windows hibernation state will be discarded: unsaved work in Windows may be lost. Your files are not changed.": "Windows 保存的休眠状态将被丢弃：Windows 中未保存的工作可能丢失。你的文件不会改变。",
+ "Windows didn't shut this drive down cleanly. “Repair” checks the drive and makes it writable.": "Windows 未正常关闭此磁盘。“修复”会检查磁盘并使其可写入。",
+ "Windows left this drive in a hibernated state (Fast Startup). Shut Windows down fully and plug it in again, or use the button below to mount anyway.": "Windows 将此磁盘留在了休眠状态（快速启动）。请完全关闭 Windows 后重新连接，或用下方按钮仍然挂载。",
+ "ntfsfix not found — reinstall the driver": "未找到 ntfsfix — 请重新安装驱动"
 }

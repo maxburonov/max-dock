@@ -665,5 +665,17 @@
  "Writable": "लिखने योग्य",
  "Write to Windows (NTFS) drives from your Mac · replaces Tuxera": "अपने Mac से Windows (NTFS) डिस्क पर लिखें · Tuxera का विकल्प",
  "Writing enabled for “{0}”": "“{0}” के लिए लिखना चालू हुआ",
- "{0} · enable writing": "{0} · लिखना चालू करें"
+ "{0} · enable writing": "{0} · लिखना चालू करें",
+ "Copy error": "त्रुटि कॉपी करें",
+ "Couldn't enable writing. Check that the drive isn't busy and the driver is installed correctly. You can copy the error text.": "लिखना चालू नहीं हो सका। जाँचें कि डिस्क व्यस्त नहीं है और ड्राइवर सही से इंस्टॉल है। आप त्रुटि का टेक्स्ट कॉपी कर सकते हैं।",
+ "Couldn't repair the drive. Try running chkdsk in Windows.": "डिस्क ठीक नहीं हो सकी। Windows में chkdsk चलाकर देखें।",
+ "Drive checked": "डिस्क जाँची गई",
+ "Mount": "माउंट करें",
+ "Mount anyway": "फिर भी माउंट करें",
+ "Mount anyway?": "फिर भी माउंट करें?",
+ "Repair": "ठीक करें",
+ "The saved Windows hibernation state will be discarded: unsaved work in Windows may be lost. Your files are not changed.": "Windows की सहेजी हुई हाइबरनेशन स्थिति हट जाएगी: Windows में बिना सहेजा काम खो सकता है। आपकी फ़ाइलें नहीं बदलेंगी।",
+ "Windows didn't shut this drive down cleanly. “Repair” checks the drive and makes it writable.": "Windows ने इस डिस्क को ठीक से बंद नहीं किया। “ठीक करें” डिस्क जाँचकर उसे लिखने योग्य बनाता है।",
+ "Windows left this drive in a hibernated state (Fast Startup). Shut Windows down fully and plug it in again, or use the button below to mount anyway.": "Windows ने इस डिस्क को हाइबरनेशन स्थिति में छोड़ा है (फ़ास्ट स्टार्टअप)। Windows को पूरी तरह बंद करके डिस्क फिर लगाएँ, या नीचे के बटन से फिर भी माउंट करें।",
+ "ntfsfix not found — reinstall the driver": "ntfsfix नहीं मिला — ड्राइवर दोबारा इंस्टॉल करें"
 }

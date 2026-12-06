@@ -665,5 +665,17 @@
  "Writable": "Gravável",
  "Write to Windows (NTFS) drives from your Mac · replaces Tuxera": "Grave em discos Windows (NTFS) a partir do Mac · substitui o Tuxera",
  "Writing enabled for “{0}”": "Escrita ativada para “{0}”",
- "{0} · enable writing": "{0} · ativar escrita"
+ "{0} · enable writing": "{0} · ativar escrita",
+ "Copy error": "Copiar erro",
+ "Couldn't enable writing. Check that the drive isn't busy and the driver is installed correctly. You can copy the error text.": "Não foi possível ativar a escrita. Verifique se o disco não está em uso e se o driver está bem instalado. Você pode copiar o texto do erro.",
+ "Couldn't repair the drive. Try running chkdsk in Windows.": "Não foi possível reparar o disco. Tente o chkdsk no Windows.",
+ "Drive checked": "Disco verificado",
+ "Mount": "Montar",
+ "Mount anyway": "Montar mesmo assim",
+ "Mount anyway?": "Montar mesmo assim?",
+ "Repair": "Reparar",
+ "The saved Windows hibernation state will be discarded: unsaved work in Windows may be lost. Your files are not changed.": "O estado de hibernação salvo pelo Windows será descartado: trabalho não salvo no Windows pode ser perdido. Seus arquivos não mudam.",
+ "Windows didn't shut this drive down cleanly. “Repair” checks the drive and makes it writable.": "O Windows não encerrou este disco corretamente. “Reparar” verifica o disco e o deixa gravável.",
+ "Windows left this drive in a hibernated state (Fast Startup). Shut Windows down fully and plug it in again, or use the button below to mount anyway.": "O Windows deixou este disco em hibernação (inicialização rápida). Desligue o Windows por completo e ligue de novo, ou monte mesmo assim com o botão abaixo.",
+ "ntfsfix not found — reinstall the driver": "ntfsfix não encontrado — reinstale o driver"
 }

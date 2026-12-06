@@ -21,6 +21,10 @@ final class NTFSManager: ObservableObject {
     @Published var busy = false
     @Published var message: String?
     @Published var isError = false
+    @Published var failure: Failure?
+    @Published var lastLog = ""
+
+    enum Failure: Equatable { case dirty(NTFSVolume), hibernated(NTFSVolume), other }
     @Published var ready = NTFSManager.driverReady
 
     @AppStorage("ntfs.auto") var auto = false
@@ -34,7 +38,14 @@ final class NTFSManager: ObservableObject {
     // MARK: Drayver
 
     nonisolated static var ntfs3gPath: String? {
-        ["/usr/local/bin/ntfs-3g", "/opt/homebrew/bin/ntfs-3g"].first { FileManager.default.isExecutableFile(atPath: $0) }
+        ["/usr/local/bin/ntfs-3g", "/opt/homebrew/bin/ntfs-3g", "/usr/local/sbin/ntfs-3g", "/opt/homebrew/sbin/ntfs-3g"].first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    /// ntfsfix (dirty bayrog'ini tozalash) — ntfs-3g bilan bir papkada
+    nonisolated static var ntfsfixPath: String? {
+        guard let b = ntfs3gPath else { return nil }
+        let p = (b as NSString).deletingLastPathComponent + "/ntfsfix"
+        return FileManager.default.isExecutableFile(atPath: p) ? p : nil
     }
 
     nonisolated static var fuseFound: Bool {
@@ -108,7 +119,7 @@ final class NTFSManager: ObservableObject {
 
     // MARK: Yozishni yoqish
 
-    func enableWrite(_ v: NTFSVolume) {
+    func enableWrite(_ v: NTFSVolume, forceHibernated: Bool = false) {
         guard !busy else { return }
         guard let bin = Self.ntfs3gPath, ready else {
             say(T("Avval drayverni örnating", "Install the driver first", "Сначала установите драйвер"), error: true)
@@ -116,43 +127,110 @@ final class NTFSManager: ObservableObject {
         }
         busy = true
         message = nil
+        failure = nil
         attempted.insert(v.device)
         let name = v.name, dev = v.device
         Task.detached {
             let log = NSTemporaryDirectory() + "maxdock-ntfs.log"
             let mp = "/Volumes/" + name
             let q = NTFSManager.q
-            let sh = "/usr/sbin/diskutil unmount \(q(dev)) && /bin/mkdir -p \(q(mp)) && \(q(bin)) \(q(dev)) \(q(mp)) -o local -o allow_other -o auto_xattr -o volname=\(q(name)) > \(q(log)) 2>&1"
+            let extra = forceHibernated ? " -o remove_hiberfile" : ""
+            let mount = "\(q(bin)) \(q(dev)) \(q(mp)) -o local -o allow_other -o auto_xattr -o volname=\(q(name))\(extra) >> \(q(log)) 2>&1"
+            let plain = "\(q(bin)) \(q(dev)) \(q(mp)) -o volname=\(q(name))\(extra) >> \(q(log)) 2>&1"
+            // Muvaffaqiyatsiz bo'lsa — disk yo'qolib qolmasin: oddiy (faqat o'qish) rejimda qaytariladi
+            let sh = ": > \(q(log)); /usr/sbin/diskutil unmount \(q(dev)) >> \(q(log)) 2>&1 && /bin/mkdir -p \(q(mp)) && ( \(mount) || \(plain) ) || { /bin/rmdir \(q(mp)) 2>/dev/null; /usr/sbin/diskutil mount \(q(dev)) >> \(q(log)) 2>&1; exit 1; }"
             let r = NTFSManager.admin(sh)
             let tail = (try? String(contentsOfFile: log, encoding: .utf8)) ?? ""
-            await MainActor.run { NTFSManager.shared.finish(name: name, code: r.code, output: r.output + "\n" + tail) }
+            await MainActor.run { NTFSManager.shared.finish(volume: v, code: r.code, output: r.output + "\n" + tail) }
         }
     }
 
     func enableAll() { if let v = readOnly.first { enableWrite(v) } }
 
-    private func finish(name: String, code: Int32, output: String) {
+    private func finish(volume v: NTFSVolume, code: Int32, output: String) {
         busy = false
+        lastLog = output.trimmingCharacters(in: .whitespacesAndNewlines)
         if code == 0 {
-            ownMounts.insert(name)
-            say(T("“\(name)” diskiga yoziş yoqildi", "Writing enabled for “\(name)”", "Запись включена для «\(name)»"), error: false)
+            ownMounts.insert(v.name)
+            say(T("“\(v.name)” diskiga yoziş yoqildi", "Writing enabled for “\(v.name)”", "Запись включена для «\(v.name)»"), error: false)
         } else {
             let o = output.lowercased()
             if o.contains("-128") || o.contains("user canceled") {
                 message = nil
-            } else if o.contains("hibernat") || o.contains("unclean") || o.contains("dirty") || o.contains("fast restart") || o.contains("fast start") {
-                say(T("Windows diskni toza öçirmagan. Windowsʼda Fast Startupʼni öçirib, diskni töğri çiqarib oling.",
-                      "Windows did not shut this drive down cleanly. Turn off Fast Startup in Windows and eject the drive properly.",
-                      "Windows не закрыл диск корректно. Отключите быстрый запуск в Windows и безопасно извлеките диск."), error: true)
+                lastLog = ""
+            } else if o.contains("hibernat") || o.contains("fast restart") || o.contains("fast start") {
+                failure = .hibernated(v)
+                say(T("Windows diskni uyqu holatida qoldirgan (Fast Startup). Windowsʼda töliq öçirib (Şut down) yana ulang, yoki pastdagi tugma bilan baribir ulang.",
+                      "Windows left this drive in a hibernated state (Fast Startup). Shut Windows down fully and plug it in again, or use the button below to mount anyway.",
+                      "Windows оставил диск в спящем состоянии (быстрый запуск). Полностью выключите Windows и подключите снова либо смонтируйте принудительно кнопкой ниже."), error: true)
+            } else if o.contains("unclean") || o.contains("dirty") || o.contains("inconsistent") || o.contains("chkdsk") {
+                failure = .dirty(v)
+                say(T("Windows diskni toza öçirmagan. «Tuzatiş» tugmasi diskni tekşirib, yozişga tayyorlaydi.",
+                      "Windows didn't shut this drive down cleanly. “Repair” checks the drive and makes it writable.",
+                      "Windows не закрыл диск корректно. Кнопка «Исправить» проверит диск и подготовит его к записи."), error: true)
             } else {
-                say(T("Yozişni yoqib bölmadi. Disk bandmi yoki drayver töğri örnatilganini tekşiring.",
-                      "Couldn't enable writing. Check that the drive isn't busy and the driver is installed correctly.",
-                      "Не удалось включить запись. Проверьте, что диск не занят и драйвер установлен."), error: true)
+                failure = .other
+                say(T("Yozişni yoqib bölmadi. Disk bandmi yoki drayver töğri örnatilganini tekşiring. Xato matnini nusxalab oling.",
+                      "Couldn't enable writing. Check that the drive isn't busy and the driver is installed correctly. You can copy the error text.",
+                      "Не удалось включить запись. Проверьте, что диск не занят и драйвер установлен. Можно скопировать текст ошибки."), error: true)
             }
         }
-        // Ulanishdan so'ng ro'yxat tez yangilansin
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.refresh() }
         refresh()
+    }
+
+    /// Windows "dirty" bayrog'ini tozalaydi (ntfsfix) va diskni qayta ulaydi
+    func repair(_ v: NTFSVolume) {
+        guard !busy, let fix = Self.ntfsfixPath else {
+            say(T("ntfsfix topilmadi — drayverni qayta örnating", "ntfsfix not found — reinstall the driver", "ntfsfix не найден — переустановите драйвер"), error: true)
+            return
+        }
+        busy = true
+        message = nil
+        failure = nil
+        let dev = v.device
+        Task.detached {
+            let log = NSTemporaryDirectory() + "maxdock-ntfs.log"
+            let q = NTFSManager.q
+            let sh = ": > \(q(log)); /usr/sbin/diskutil unmount \(q(dev)) >> \(q(log)) 2>&1; \(q(fix)) -d \(q(dev)) >> \(q(log)) 2>&1; rc=$?; /usr/sbin/diskutil mount \(q(dev)) >> \(q(log)) 2>&1; exit $rc"
+            let r = NTFSManager.admin(sh)
+            let tail = (try? String(contentsOfFile: log, encoding: .utf8)) ?? ""
+            await MainActor.run { NTFSManager.shared.repaired(volume: v, code: r.code, output: r.output + "\n" + tail) }
+        }
+    }
+
+    private func repaired(volume v: NTFSVolume, code: Int32, output: String) {
+        busy = false
+        lastLog = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        refresh()
+        if code == 0 {
+            // Tuzatilgach, yozish rejimini darrov yoqamiz
+            attempted.remove(v.device)
+            if let fresh = volumes.first(where: { $0.device == v.device && !$0.writable }) { enableWrite(fresh) }
+            else { say(T("Disk tekşirildi", "Drive checked", "Диск проверен"), error: false) }
+        } else {
+            let o = output.lowercased()
+            if o.contains("-128") || o.contains("user canceled") { message = nil; lastLog = "" }
+            else { failure = .other; say(T("Diskni tuzatib bölmadi. Windowsʼda çkdsk bilan tekşirib köring.", "Couldn't repair the drive. Try running chkdsk in Windows.", "Не удалось исправить диск. Запустите chkdsk в Windows."), error: true) }
+        }
+    }
+
+    /// Uyqudagi (Fast Startup) diskni baribir ulash — Windowsʼning saqlangan holati o'chadi
+    func forceMount(_ v: NTFSVolume) {
+        let alert = NSAlert()
+        alert.messageText = T("Baribir ulaşmi?", "Mount anyway?", "Смонтировать принудительно?")
+        alert.informativeText = T("Windows uyqu holatida saqlagan maʼlumot öçadi: Windowsʼda saqlanmagan işlar yöqolişi mumkin. Fayllaringiz özgarmaydi.",
+                                  "The saved Windows hibernation state will be discarded: unsaved work in Windows may be lost. Your files are not changed.",
+                                  "Сохранённое состояние гибернации Windows будет удалено: несохранённая работа в Windows может пропасть. Файлы не изменятся.")
+        alert.addButton(withTitle: T("Ulaş", "Mount", "Смонтировать"))
+        alert.addButton(withTitle: T("Bekor", "Cancel", "Отмена"))
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { enableWrite(v, forceHibernated: true) }
+    }
+
+    func copyLog() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(lastLog.isEmpty ? "—" : lastLog, forType: .string)
     }
 
     func eject(_ v: NTFSVolume) {
@@ -277,6 +355,18 @@ struct NTFSSettings: View {
             if let msg = m.message {
                 Text(msg).font(.system(size: 12.5)).foregroundStyle(m.isError ? Theme.coral : Theme.toggle)
                     .padding(.leading, 6).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    switch m.failure {
+                    case .dirty(let v)?:
+                        Button(T("Tuzatiş", "Repair", "Исправить")) { m.repair(v) }.buttonStyle(AccentButtonStyle()).disabled(m.busy)
+                    case .hibernated(let v)?:
+                        Button(T("Baribir ulaş", "Mount anyway", "Принудительно")) { m.forceMount(v) }.buttonStyle(AccentButtonStyle()).disabled(m.busy)
+                    default: EmptyView()
+                    }
+                    if m.isError && !m.lastLog.isEmpty {
+                        Button(T("Xatoni nusxalaş", "Copy error", "Копировать ошибку")) { m.copyLog() }.buttonStyle(GhostButtonStyle())
+                    }
+                }.padding(.leading, 6)
             }
 
             SectionTitle(text: T("AVTOMATIK", "AUTOMATIC", "АВТОМАТИЧЕСКИ"))

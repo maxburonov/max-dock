@@ -665,5 +665,17 @@
  "Writable": "쓰기 가능",
  "Write to Windows (NTFS) drives from your Mac · replaces Tuxera": "Mac에서 Windows(NTFS) 디스크에 쓰기 · Tuxera 대체",
  "Writing enabled for “{0}”": "“{0}”의 쓰기가 켜졌습니다",
- "{0} · enable writing": "{0} · 쓰기 켜기"
+ "{0} · enable writing": "{0} · 쓰기 켜기",
+ "Copy error": "오류 복사",
+ "Couldn't enable writing. Check that the drive isn't busy and the driver is installed correctly. You can copy the error text.": "쓰기를 켤 수 없습니다. 디스크가 사용 중이 아닌지, 드라이버가 올바르게 설치되었는지 확인하세요. 오류 텍스트를 복사할 수 있습니다.",
+ "Couldn't repair the drive. Try running chkdsk in Windows.": "디스크를 복구할 수 없습니다. Windows에서 chkdsk를 실행해 보세요.",
+ "Drive checked": "디스크 확인 완료",
+ "Mount": "마운트",
+ "Mount anyway": "그래도 마운트",
+ "Mount anyway?": "그래도 마운트할까요?",
+ "Repair": "복구",
+ "The saved Windows hibernation state will be discarded: unsaved work in Windows may be lost. Your files are not changed.": "Windows가 저장한 최대 절전 상태가 삭제됩니다. Windows에서 저장하지 않은 작업이 사라질 수 있습니다. 파일은 변경되지 않습니다.",
+ "Windows didn't shut this drive down cleanly. “Repair” checks the drive and makes it writable.": "Windows가 이 디스크를 올바르게 종료하지 않았습니다. “복구”는 디스크를 확인하고 쓰기 가능하게 만듭니다.",
+ "Windows left this drive in a hibernated state (Fast Startup). Shut Windows down fully and plug it in again, or use the button below to mount anyway.": "Windows가 이 디스크를 최대 절전 상태로 남겼습니다(빠른 시작). Windows를 완전히 종료한 뒤 다시 연결하거나, 아래 버튼으로 그래도 마운트하세요.",
+ "ntfsfix not found — reinstall the driver": "ntfsfix를 찾을 수 없음 — 드라이버를 다시 설치하세요"
 }

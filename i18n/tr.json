@@ -665,5 +665,17 @@
  "Writable": "Yazılabilir",
  "Write to Windows (NTFS) drives from your Mac · replaces Tuxera": "Mac’inizden Windows (NTFS) disklerine yazın · Tuxera’nın yerini alır",
  "Writing enabled for “{0}”": "“{0}” için yazma etkinleştirildi",
- "{0} · enable writing": "{0} · yazmayı etkinleştir"
+ "{0} · enable writing": "{0} · yazmayı etkinleştir",
+ "Copy error": "Hatayı kopyala",
+ "Couldn't enable writing. Check that the drive isn't busy and the driver is installed correctly. You can copy the error text.": "Yazma etkinleştirilemedi. Diskin meşgul olmadığını ve sürücünün doğru kurulduğunu kontrol edin. Hata metnini kopyalayabilirsiniz.",
+ "Couldn't repair the drive. Try running chkdsk in Windows.": "Disk onarılamadı. Windows’ta chkdsk’yi deneyin.",
+ "Drive checked": "Disk kontrol edildi",
+ "Mount": "Bağla",
+ "Mount anyway": "Yine de bağla",
+ "Mount anyway?": "Yine de bağlansın mı?",
+ "Repair": "Onar",
+ "The saved Windows hibernation state will be discarded: unsaved work in Windows may be lost. Your files are not changed.": "Windows’un kaydettiği hazırda bekletme durumu silinecek: Windows’ta kaydedilmemiş işler kaybolabilir. Dosyalarınız değişmez.",
+ "Windows didn't shut this drive down cleanly. “Repair” checks the drive and makes it writable.": "Windows bu diski düzgün kapatmadı. “Onar” diski kontrol eder ve yazılabilir hale getirir.",
+ "Windows left this drive in a hibernated state (Fast Startup). Shut Windows down fully and plug it in again, or use the button below to mount anyway.": "Windows bu diski hazırda bekletme durumunda bıraktı (Hızlı Başlatma). Windows’u tamamen kapatıp diski yeniden takın ya da aşağıdaki düğmeyle yine de bağlayın.",
+ "ntfsfix not found — reinstall the driver": "ntfsfix bulunamadı — sürücüyü yeniden kurun"
 }

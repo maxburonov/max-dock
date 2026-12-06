@@ -665,5 +665,17 @@
  "Writable": "قابل للكتابة",
  "Write to Windows (NTFS) drives from your Mac · replaces Tuxera": "اكتب على أقراص Windows (NTFS) من جهاز Mac · بديل Tuxera",
  "Writing enabled for “{0}”": "تم تفعيل الكتابة لـ «{0}»",
- "{0} · enable writing": "{0} · تفعيل الكتابة"
+ "{0} · enable writing": "{0} · تفعيل الكتابة",
+ "Copy error": "نسخ الخطأ",
+ "Couldn't enable writing. Check that the drive isn't busy and the driver is installed correctly. You can copy the error text.": "تعذّر تفعيل الكتابة. تأكد من أن القرص غير مشغول وأن برنامج التشغيل مثبّت بشكل صحيح. يمكنك نسخ نص الخطأ.",
+ "Couldn't repair the drive. Try running chkdsk in Windows.": "تعذّر إصلاح القرص. جرّب chkdsk في Windows.",
+ "Drive checked": "تم فحص القرص",
+ "Mount": "تحميل",
+ "Mount anyway": "تحميل على أي حال",
+ "Mount anyway?": "هل تريد التحميل على أي حال؟",
+ "Repair": "إصلاح",
+ "The saved Windows hibernation state will be discarded: unsaved work in Windows may be lost. Your files are not changed.": "ستُتجاهل حالة السبات التي حفظها Windows: قد يضيع العمل غير المحفوظ في Windows. ملفاتك لن تتغير.",
+ "Windows didn't shut this drive down cleanly. “Repair” checks the drive and makes it writable.": "لم يُغلق Windows هذا القرص بشكل سليم. «إصلاح» يفحص القرص ويجعله قابلاً للكتابة.",
+ "Windows left this drive in a hibernated state (Fast Startup). Shut Windows down fully and plug it in again, or use the button below to mount anyway.": "ترك Windows هذا القرص في حالة سبات (التشغيل السريع). أغلق Windows بالكامل ووصّل القرص مجددًا، أو حمّله على أي حال بالزر أدناه.",
+ "ntfsfix not found — reinstall the driver": "لم يُعثر على ntfsfix — أعد تثبيت برنامج التشغيل"
 }
