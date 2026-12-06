@@ -75,9 +75,12 @@ final class NTFSManager: ObservableObject {
         var list: [NTFSVolume] = []
         let n = getfsstat(nil, 0, MNT_NOWAIT)
         if n > 0 {
-            var buf = [statfs](repeating: statfs(), count: Int(n))
-            let got = getfsstat(&buf, Int32(MemoryLayout<statfs>.stride * Int(n)), MNT_NOWAIT)
-            for s in buf.prefix(Int(max(got, 0))) {
+            let buf = UnsafeMutablePointer<statfs>.allocate(capacity: Int(n))
+            buf.initialize(repeating: statfs(), count: Int(n))
+            defer { buf.deallocate() }
+            let got = getfsstat(buf, Int32(MemoryLayout<statfs>.stride * Int(n)), MNT_NOWAIT)
+            for i in 0..<Int(max(got, 0)) {
+                let s = buf[i]
                 let fs = Self.cstr(s.f_fstypename)
                 let on = Self.cstr(s.f_mntonname)
                 let from = Self.cstr(s.f_mntfromname)
