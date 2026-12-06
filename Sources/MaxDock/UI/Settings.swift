@@ -76,7 +76,7 @@ struct SettingsView: View {
         return [
         (T("IŞGA TUŞIRIŞ", "LAUNCH", "ЗАПУСК"), [.launcher, .appKeys, .snippets, .ocr, .translate]),
         (T("OYNALAR", "WINDOWS", "ОКНА"), [.snap, .altTab, .dockPreview, .modes]),
-        (T("BUFER VA FAYLLAR", "CLIPBOARD & FILES", "БУФЕР И ФАЙЛЫ"), [.clipboard, .shelf, .files, .downloads, .converter]),
+        (T("BUFER VA FAYLLAR", "CLIPBOARD & FILES", "БУФЕР И ФАЙЛЫ"), [.clipboard, .shelf, .files, .downloads, .ntfs, .converter]),
         (T("OVOZ VA MAC", "AUDIO & MAC", "ЗВУК И MAC"), [.audio, .awake, .displays, .monitor]),
         (T("VIDJETLAR", "WIDGETS", "ВИДЖЕТЫ"), [.menuBar, .calendar, .youtube]),
         ]
@@ -361,6 +361,7 @@ struct ModulePage: View {
         case .displays: DisplaysSettings()
         case .files: FilesSettings()
         case .youtube: YouTubeSettings()
+        case .ntfs: NTFSSettings()
         }
     }
 }
