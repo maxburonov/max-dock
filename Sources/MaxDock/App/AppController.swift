@@ -76,8 +76,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return v?.isDirectory == true && v?.isPackage != true
         }
         if let d = dirs.first {
-            if maxLicensed() && Module.files.isOn { FinderWindow.show(path: d) }
+            if maxLicensed() && Module.files.isOn { NSApp.activate(ignoringOtherApps: true); FinderWindow.show(path: d) }
             else { NSWorkspace.shared.open([d], withApplicationAt: URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"), configuration: NSWorkspace.OpenConfiguration()) }
+            return
+        }
+        // Max Finder tizim ko'rgichi bo'lsa, boshqa dasturlardagi «Finderʼda körsatiş» fayl bilan keladi
+        if FinderIntegration.fileViewerIsOurs, let f = local.first {
+            if maxLicensed() && Module.files.isOn { NSApp.activate(ignoringOtherApps: true); FinderWindow.reveal(f) }
+            else { FinderIntegration.revealInSystemFinder(local) }
             return
         }
         ConverterWindow.show(files: local)
