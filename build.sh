@@ -75,8 +75,10 @@ if [ "$IDENTITY" = "-" ]; then
   # Barqaror "designated requirement" (faqat identifikator) berilsa, ruxsat versiyalar orasida saqlanadi.
   codesign --force --sign - -r '=designated => identifier "uz.max.finder"' "$FL"
   codesign --force --sign - -r '=designated => identifier "uz.max.dock"' "$APP"
-  codesign -d -r- "$APP" 2>&1 | grep -q 'identifier "uz.max.dock"' || { echo "❌ Barqaror imzo talabi o'rnatilmadi"; exit 1; }
+  DR_OUT="$(codesign -d -r- "$APP" 2>&1)"
+  [[ "$DR_OUT" == *'identifier "uz.max.dock"'* ]] || { echo "❌ Barqaror imzo talabi o'rnatilmadi"; exit 1; }
 else
+  codesign --force --sign "$IDENTITY" "$FL"
   codesign --force --deep --sign "$IDENTITY" "$APP"
 fi
 codesign --verify --deep --strict "$APP"

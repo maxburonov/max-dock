@@ -31,8 +31,11 @@ final class FilesPrefsModel: ObservableObject {
     }
 
     func setDefaultViewer(_ on: Bool) {
+        guard !busy else { return }
+        busy = true
         defaultViewer = on   // darrov ko'rsatamiz; tizim tasdiqlagach qayta o'qiladi
         FinderIntegration.setDefaultViewer(on) { ok in
+            self.busy = false
             self.defaultViewer = FinderIntegration.isDefaultViewer
             if !ok { Toast.show(T("Özgartirib bölmadi", "Couldn’t change it", "Не удалось изменить"), FinderIntegration.lastError, icon: "exclamationmark.triangle.fill", color: Theme.amber) }
         }
@@ -96,7 +99,7 @@ struct FilesSettings: View {
                            sub: T("Tizim darajasida: boşqa dasturlar papkani oçganda Max Finder işga tüşadi. Finderʼga qaytariş uçun öçirib qöying",
                                   "System-wide: other apps that open a folder will use Max Finder. Switch off to go back to Finder",
                                   "На уровне системы: другие программы будут открывать папки в Max Finder. Выключите, чтобы вернуть Finder"), last: true) {
-                    Toggle("", isOn: Binding(get: { m.defaultViewer }, set: { m.setDefaultViewer($0) })).toggleStyle(.switch).labelsHidden().tint(Theme.toggle)
+                    Toggle("", isOn: Binding(get: { m.defaultViewer }, set: { m.setDefaultViewer($0) })).toggleStyle(.switch).labelsHidden().tint(Theme.toggle).disabled(m.busy)
                 }
             }
             HStack(spacing: 10) {

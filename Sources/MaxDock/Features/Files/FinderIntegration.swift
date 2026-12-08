@@ -145,7 +145,8 @@ enum FinderIntegration {
             if tries < 15 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: poll); return }
             lastError = "LS \(st), handler=\(lsHandler ?? "-"), NSFileViewer=\(fileViewerID ?? "-")"
             // «Finderʼda körsatiş» uçun NSFileViewer yetarli; papka oçiş sozlamasi qabul qilinmagan bo'lsa ham ishlaydi
-            done(viewerOK())
+            // Yoqishda NSFileViewer yetarli; öçirishda ikkalasi ham Finderʼga qaytishi shart
+            done(on ? viewerOK() : (viewerOK() && lsOK()))
         }
         poll()
     }
