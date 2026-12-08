@@ -31,6 +31,7 @@ final class FilesPrefsModel: ObservableObject {
     }
 
     func setDefaultViewer(_ on: Bool) {
+        defaultViewer = on   // darrov ko'rsatamiz; tizim tasdiqlagach qayta o'qiladi
         FinderIntegration.setDefaultViewer(on) { ok in
             self.defaultViewer = FinderIntegration.isDefaultViewer
             if !ok { Toast.show(T("Özgartirib bölmadi", "Couldn’t change it", "Не удалось изменить"), FinderIntegration.lastError, icon: "exclamationmark.triangle.fill", color: Theme.amber) }
@@ -103,6 +104,6 @@ struct FilesSettings: View {
                 Button(T("Şablonlar papkasi", "Templates folder", "Папка шаблонов")) { FinderState.openTemplatesFolder() }.buttonStyle(GhostButtonStyle())
             }
         }
-        .onAppear { m.refreshDock() }
+        .onAppear { m.refreshDock(); m.defaultViewer = FinderIntegration.isDefaultViewer }
     }
 }

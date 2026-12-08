@@ -12,7 +12,7 @@ enum RevealInFinder {
         Task { @MainActor in
             guard let first = urls.first else { return }
             if Module.files.isOn && FilesPrefs.replaceReveal && maxLicensed() { FinderWindow.reveal(first) }
-            else { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+            else { FinderIntegration.revealInSystemFinder(urls) }
         }
     }
 }
@@ -95,30 +95,71 @@ enum FinderIntegration {
     }
 
     // MARK: Standart papka ko'rgichi
+    // Ikkita tizim sozlamasi kerak: (1) NSFileViewer — boshqa dasturlardagi «Finderʼda körsatiş»,
+    // (2) public.folder uchun Launch Services ishlovchisi — papkani oçiş (masalan Alfred, brauzer yuklamalari).
+
+    private static let folderType = UTType.folder.identifier as CFString
+    private static let finderID = "com.apple.finder"
+    private static var ourID: String { Bundle.main.bundleIdentifier ?? "uz.max.dock" }
+
+    private static var lsHandler: String? {
+        LSCopyDefaultRoleHandlerForContentType(folderType, LSRolesMask.all)?.takeRetainedValue() as String?
+    }
+
+    /// NSFileViewer — butun tizim uchun (global domen)
+    static var fileViewerID: String? {
+        CFPreferencesAppSynchronize(kCFPreferencesAnyApplication)
+        return CFPreferencesCopyValue("NSFileViewer" as CFString, kCFPreferencesAnyApplication,
+                                      kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? String
+    }
+
+    static var fileViewerIsOurs: Bool { fileViewerID == ourID }
 
     static var isDefaultViewer: Bool {
-        guard let u = NSWorkspace.shared.urlForApplication(toOpen: UTType.folder) else { return false }
-        return u.standardizedFileURL.path == Bundle.main.bundleURL.standardizedFileURL.path
+        fileViewerIsOurs || lsHandler?.caseInsensitiveCompare(ourID) == .orderedSame
     }
 
     /// Oxirgi xatoning matni (Toast'da ko'rsatiladi, sababini topish uchun)
     static var lastError: String?
 
+    /// Papka ko'rgichini almashtiradi. `done(true)` — sozlama tizimda ham o'qib tekshirildi.
     static func setDefaultViewer(_ on: Bool, done: @escaping (Bool) -> Void) {
-        let app = on ? Bundle.main.bundleURL : URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
-        let bid = on ? (Bundle.main.bundleIdentifier ?? "uz.max.dock") : "com.apple.finder"
         lastError = nil
-        // 1) Launch Services: so'rovsiz ishlaydi va papkalar uchun ishonchli
-        let st = LSSetDefaultRoleHandlerForContentType(UTType.folder.identifier as CFString, LSRolesMask.all, bid as CFString)
-        if st == noErr, isDefaultViewer == on { done(true); return }
-        // 2) NSWorkspace orqali
-        NSWorkspace.shared.setDefaultApplication(at: app, toOpen: UTType.folder) { err in
-            DispatchQueue.main.async {
-                let applied = isDefaultViewer == on
-                if err == nil && applied { done(true); return }
-                lastError = err?.localizedDescription ?? (st != noErr ? "LS \(st)" : "not applied")
-                done(false)
-            }
+        // Ilova Launch Services'da shu bundle ID bilan ro'yxatdan o'tgan bo'lishi kerak
+        LSRegisterURL(Bundle.main.bundleURL as CFURL, true)
+        let st = LSSetDefaultRoleHandlerForContentType(folderType, LSRolesMask.all, (on ? ourID : finderID) as CFString)
+        CFPreferencesSetValue("NSFileViewer" as CFString, on ? (ourID as CFString) : nil,
+                              kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        CFPreferencesAppSynchronize(kCFPreferencesAnyApplication)
+
+        func viewerOK() -> Bool { on ? fileViewerIsOurs : (fileViewerID == nil || fileViewerID == finderID) }
+        func lsOK() -> Bool {
+            let h = lsHandler
+            return on ? (h?.caseInsensitiveCompare(ourID) == .orderedSame) : (h == nil || h == finderID)
         }
+        // Launch Services o'zgarishni bir oz kechikib qo'llaydi — qisqa kutamiz
+        var tries = 0
+        func poll() {
+            if viewerOK() && lsOK() { done(true); return }
+            tries += 1
+            if tries < 15 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: poll); return }
+            lastError = "LS \(st), handler=\(lsHandler ?? "-"), NSFileViewer=\(fileViewerID ?? "-")"
+            // «Finderʼda körsatiş» uçun NSFileViewer yetarli; papka oçiş sozlamasi qabul qilinmagan bo'lsa ham ishlaydi
+            done(viewerOK())
+        }
+        poll()
+    }
+
+    /// Tizim Finder'ida ko'rsatadi (Max Finder ko'rgich bo'lganda ham aylanib kelmaydi)
+    static func revealInSystemFinder(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        if !fileViewerIsOurs { NSWorkspace.shared.activateFileViewerSelecting(urls); return }
+        let finder = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
+        let dirs = urls.map { u -> URL in
+            var isDir: ObjCBool = false
+            FileManager.default.fileExists(atPath: u.path, isDirectory: &isDir)
+            return isDir.boolValue ? u : u.deletingLastPathComponent()
+        }
+        NSWorkspace.shared.open(dirs, withApplicationAt: finder, configuration: NSWorkspace.OpenConfiguration())
     }
 }

@@ -70,7 +70,12 @@ rm -rf "$FSET"
 strip -x "$APP/Contents/MacOS/MaxDock" || true
 echo "▶ Imzolash ($IDENTITY)…"
 if [ "$IDENTITY" = "-" ]; then
-  codesign --force --deep --sign - "$APP"
+  # Sertifikatsiz (oddiy) imzoda macOS ruxsatlarni (Accessibility, Screen Recording) kod xeshi bo'yicha eslab qoladi,
+  # xesh esa har versiyada o'zgaradi — shuning uchun yangilanganda ruxsat qayta so'raladi.
+  # Barqaror "designated requirement" (faqat identifikator) berilsa, ruxsat versiyalar orasida saqlanadi.
+  codesign --force --sign - -r '=designated => identifier "uz.max.finder"' "$FL"
+  codesign --force --sign - -r '=designated => identifier "uz.max.dock"' "$APP"
+  codesign -d -r- "$APP" 2>&1 | grep -q 'identifier "uz.max.dock"' || { echo "❌ Barqaror imzo talabi o'rnatilmadi"; exit 1; }
 else
   codesign --force --deep --sign "$IDENTITY" "$APP"
 fi
