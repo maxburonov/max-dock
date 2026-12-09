@@ -158,6 +158,12 @@ struct JobsView: View {
             }.padding(12)
         }
         .frame(width: 520)
+        .onChange(of: ops.activeCount) { n in
+            guard n == 0 else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                if FileOps.shared.activeCount == 0 { JobsWindow.hide() }
+            }
+        }
     }
 }
 
@@ -165,16 +171,18 @@ struct CopyJobRow: View {
     @ObservedObject var job: FileJob
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: job.sources.first?.path ?? "/")).resizable().frame(width: 34, height: 34)
+            Image(nsImage: job.icon).resizable().frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 5) {
                 Text(job.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
                 ProgressView(value: job.progress).progressViewStyle(.linear)
-                Text(job.state == .waiting ? T("Navbatda", "Waiting", "В очереди") : job.state == .done ? T("Tayyor", "Done", "Готово") : (job.paused ? T("Töxtatildi", "Paused", "Пауза") : job.detail))
+                Text(job.state == .waiting ? T("Navbatda", "Waiting", "В очереди") : job.state == .done ? T("Tayyor", "Done", "Готово") : job.state == .cancelled ? T("Bekor qilindi", "Cancelled", "Отменено") : (job.paused ? T("Töxtatildi", "Paused", "Пауза") : job.detail))
                     .font(.system(size: 11.5)).foregroundStyle(.secondary)
             }
             if job.state == .running || job.state == .waiting {
                 Button { job.paused.toggle() } label: { Image(systemName: job.paused ? "play.circle.fill" : "pause.circle.fill").font(.system(size: 18)) }.buttonStyle(.plain).foregroundStyle(.secondary)
-                Button { job.control.cancelled = true; if job.state == .waiting { job.state = .cancelled } } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 18)) }.buttonStyle(.plain).foregroundStyle(.secondary)
+                Button { FileOps.shared.cancel(job) } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 18)) }.buttonStyle(.plain).foregroundStyle(.secondary)
+            } else if job.state == .cancelled {
+                Image(systemName: "xmark").foregroundStyle(.secondary)
             } else {
                 Image(systemName: "checkmark").foregroundStyle(.green)
             }
@@ -206,6 +214,7 @@ enum JobsWindow {
         }
         win?.orderFront(nil)
     }
+    static func hide() { win?.orderOut(nil) }
 }
 
 // MARK: - Natija (o'tkazib yuborilganlar)

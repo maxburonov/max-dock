@@ -81,6 +81,7 @@ final class FileJob: ObservableObject, Identifiable {
     let dest: URL
     let plan: ConflictPlan
     let control = JobControl()
+    lazy var icon: NSImage = NSWorkspace.shared.icon(forFile: sources.first?.path ?? "/")
     @Published var state: State = .waiting
     @Published var progress: Double = 0
     @Published var detail = ""
@@ -96,14 +97,14 @@ final class FileJob: ObservableObject, Identifiable {
 
     var doneTitle: String {
         let n = sources.count == 1 ? "“\(sources[0].lastPathComponent)”" : T("\(sources.count) ta element", "\(sources.count) items", "\(sources.count) объектов")
-        let d = "“\(FileManager.default.displayName(atPath: dest.path))”"
+        let d = "“\(DisplayNames.name(dest.path))”"
         return move ? T("\(n) → \(d) ga köçirildi", "Moved \(n) to \(d)", "\(n) перемещено в \(d)")
                     : T("\(n) → \(d) ga nusxalandi", "Copied \(n) to \(d)", "\(n) скопировано в \(d)")
     }
 
     var title: String {
         let n = sources.count == 1 ? "“\(sources[0].lastPathComponent)”" : T("\(sources.count) ta element", "\(sources.count) items", "\(sources.count) объектов")
-        let d = "“\(FileManager.default.displayName(atPath: dest.path))”"
+        let d = "“\(DisplayNames.name(dest.path))”"
         return move ? T("\(n) → \(d) ga köçirilmoqda", "Moving \(n) to \(d)", "Перемещение \(n) в \(d)")
                     : T("\(n) → \(d) ga nusxalanmoqda", "Copying \(n) to \(d)", "Копирование \(n) в \(d)")
     }
@@ -114,29 +115,60 @@ final class FileOps: ObservableObject {
     static let shared = FileOps()
     @Published var jobs: [FileJob] = []
     @Published var history: [HistoryEntry] = []
+    /// Navbatdagi yoki ishlayotgan ishlar soni — indikator shundan olinadi
+    @Published private(set) var activeCount = 0
     private let queue = DispatchQueue(label: "maxfinder.ops", qos: .userInitiated)
+    private let undoQueue = DispatchQueue(label: "maxfinder.undo", qos: .userInitiated)
     private var running = false
+
+    private func recount() {
+        let n = jobs.filter { $0.state == .running || $0.state == .waiting }.count
+        if n != activeCount { activeCount = n }
+    }
+
+    /// Tugagan ishlarni biroz vaqtdan keyin ro'yxatdan olib tashlaydi
+    private func scheduleCleanup() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self else { return }
+            self.jobs.removeAll { $0.state == .done || $0.state == .cancelled }
+            self.recount()
+        }
+    }
+
+    func cancel(_ job: FileJob) {
+        job.control.cancelled = true
+        job.paused = false
+        if job.state == .waiting { job.state = .cancelled; scheduleCleanup() }
+        recount()
+    }
 
     // MARK: Nusxalash / ko'chirish
 
     /// Yuqori darajadagi to'qnashuvlarni so'rab, keyin navbatga qo'yadi
     func transfer(_ srcs: [URL], to dest: URL, move: Bool, window: NSWindow?) {
-        let fm = FileManager.default
-        var srcs = srcs.filter { $0.standardizedFileURL != dest.standardizedFileURL && !dest.path.hasPrefix($0.path + "/") }
-        if move { srcs = srcs.filter { $0.deletingLastPathComponent().standardizedFileURL != dest.standardizedFileURL } }
-        guard !srcs.isEmpty else { return }
-        // Bir joyga nusxa — "nom 2"
-        let sameFolder = srcs.filter { $0.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL }
-        let conflicts = srcs.filter { !sameFolder.contains($0) && fm.fileExists(atPath: dest.appendingPathComponent($0.lastPathComponent).path) }
+        var list = srcs.filter { $0.standardizedFileURL != dest.standardizedFileURL && !dest.path.hasPrefix($0.path + "/") }
+        if move { list = list.filter { $0.deletingLastPathComponent().standardizedFileURL != dest.standardizedFileURL } }
+        guard !list.isEmpty else { return }
+        let srcs = list
         let enqueue: (ConflictPlan) -> Void = { plan in
             let job = FileJob(move: move, sources: srcs, dest: dest, plan: plan)
             self.jobs.append(job)
+            self.recount()
             JobsWindow.showIfBusy()
             self.pump()
         }
-        if conflicts.isEmpty { enqueue(ConflictPlan()); return }
-        ConflictSheet.ask(conflicts: conflicts, dest: dest, window: window) { plan in
-            if let plan { enqueue(plan) }
+        // To'qnashuvlarni fonda tekshiramiz (sekin diskda oyna qotmasin)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let fm = FileManager.default
+            // Bir joyga nusxa — "nom 2"
+            let sameFolder = srcs.filter { $0.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL }
+            let conflicts = srcs.filter { !sameFolder.contains($0) && fm.fileExists(atPath: dest.appendingPathComponent($0.lastPathComponent).path) }
+            DispatchQueue.main.async {
+                if conflicts.isEmpty { enqueue(ConflictPlan()); return }
+                ConflictSheet.ask(conflicts: conflicts, dest: dest, window: window) { plan in
+                    if let plan { enqueue(plan) }
+                }
+            }
         }
     }
 
@@ -154,16 +186,19 @@ final class FileOps: ObservableObject {
                 job.identicalSkipped = w.identical
                 job.renamedForWindows = w.renamed
                 job.done = w.doneCount
+                job.paused = false
                 job.state = ctl.cancelled ? .cancelled : .done
                 job.progress = 1
+                // Avval holatni to'liq yangilaymiz, keyin oynalar/toastlar
+                self.running = false
+                self.recount()
+                self.scheduleCleanup()
                 FolderSizes.shared.invalidate(dest)
                 for s in srcs { FolderSizes.shared.invalidate(s.deletingLastPathComponent()) }
                 if !w.undo.isEmpty { self.record(job.doneTitle, w.undo) }
-                self.running = false
+                self.pump()
                 if !w.errors.isEmpty || w.renamed > 0 { ReportWindow.show(job) }
                 else if w.identical > 0 { Toast.show(T("Tayyor", "Done", "Готово"), T("\(w.identical) ta bir xil fayl ötkazib yuborildi", "\(w.identical) identical files skipped", "\(w.identical) одинаковых файлов пропущено"), icon: "checkmark", color: Theme.green) }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.jobs.removeAll { $0.state == .done || $0.state == .cancelled } }
-                self.pump()
             }
         }
     }
@@ -224,7 +259,7 @@ final class FileOps: ObservableObject {
         guard let i = history.firstIndex(where: { $0.id == id }), !history[i].undone else { return }
         let u = history[i].undo
         history[i].undone = true
-        queue.async {
+        undoQueue.async {
             let fm = FileManager.default
             for m in u.moved.reversed() { try? fm.moveItem(at: m.to, to: m.from) }
             for c in u.created { try? fm.trashItem(at: c, resultingItemURL: nil) }
@@ -270,7 +305,7 @@ private final class Worker {
     }
 
     func run(_ srcs: [URL]) {
-        total = max(1, srcs.reduce(0) { $0 + Worker.bytes($1) })
+        total = max(1, srcs.reduce(0) { $0 + Worker.bytes($1, cancelled: { [ctl] in ctl.cancelled }) })
         for s in srcs {
             guard !ctl.cancelled else { break }
             let sameFolder = s.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL
@@ -281,12 +316,15 @@ private final class Worker {
         report(force: true)
     }
 
-    static func bytes(_ u: URL) -> Int64 {
+    static func bytes(_ u: URL, cancelled: () -> Bool = { false }) -> Int64 {
         let v = try? u.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
         if v?.isDirectory == true {
             var t: Int64 = 0
             if let en = FileManager.default.enumerator(at: u, includingPropertiesForKeys: [.fileSizeKey], options: [], errorHandler: { _, _ in true }) {
-                for case let f as URL in en { t += Int64((try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+                for case let f as URL in en {
+                    if cancelled() { break }
+                    t += Int64((try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+                }
             }
             return t
         }

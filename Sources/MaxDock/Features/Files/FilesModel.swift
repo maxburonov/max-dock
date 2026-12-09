@@ -59,24 +59,76 @@ final class FolderSizes: ObservableObject {
     static let shared = FolderSizes()
     @Published private(set) var version = 0
     private var cache: [URL: Int64] = [:]
-    private var pending: Set<URL> = []
+    private var pending: [URL: Operation] = [:]
+    private var owned: [UUID: Set<URL>] = [:]
+    private var interest: [URL: Set<UUID>] = [:]
+    private var bumpScheduled = false
     private let queue: OperationQueue = {
-        let q = OperationQueue(); q.maxConcurrentOperationCount = 2; q.qualityOfService = .utility; return q
+        let q = OperationQueue(); q.maxConcurrentOperationCount = 1; q.qualityOfService = .utility; return q
     }()
 
     func size(_ u: URL) -> Int64? { cache[u.standardizedFileURL] }
 
-    func request(_ u: URL) {
-        let u = u.standardizedFileURL
-        guard FilesPrefs.folderSizes, cache[u] == nil, !pending.contains(u) else { return }
-        pending.insert(u)
-        queue.addOperation {
-            let s = FolderSizes.compute(u)
+    /// Juda katta/sekin joylar (Kutubxona, iCloud, disklar ildizi) hisoblanmaydi
+    nonisolated static func skip(_ u: URL) -> Bool {
+        let p = u.standardizedFileURL.path
+        if p == "/Volumes" || p == "/System" || p == "/private" || p == "/Library" { return true }
+        if p == NSHomeDirectory() + "/Library" || p.contains("/CloudStorage") || p.contains("/Mobile Documents") { return true }
+        // Disk ildizi (masalan /Volumes/T9)
+        if p.hasPrefix("/Volumes/") && p.split(separator: "/").count == 2 { return true }
+        return false
+    }
+
+    /// Panel ko'rsatayotgan papkalar. Hech bir panel kerak qilmagan hisob bekor qilinadi.
+    func request(_ urls: [URL], owner: UUID) {
+        guard FilesPrefs.folderSizes else { return }
+        let want = Set(urls.map(\.standardizedFileURL))
+        for u in owned[owner] ?? [] where !want.contains(u) { drop(u, owner) }
+        owned[owner] = want
+        for u in want {
+            interest[u, default: []].insert(owner)
+            if cache[u] == nil && pending[u] == nil { enqueue(u) }
+        }
+    }
+
+    /// Panel yoki tab yopilganda
+    func release(owner: UUID) {
+        for u in owned[owner] ?? [] { drop(u, owner) }
+        owned[owner] = nil
+    }
+
+    private func drop(_ u: URL, _ owner: UUID) {
+        interest[u]?.remove(owner)
+        if interest[u]?.isEmpty ?? true {
+            interest[u] = nil
+            if let op = pending[u] { op.cancel(); pending[u] = nil }
+        }
+    }
+
+    private func enqueue(_ u: URL) {
+        guard !FolderSizes.skip(u), pending[u] == nil else { return }
+        let op = BlockOperation()
+        op.addExecutionBlock { [weak op] in
+            let s = FolderSizes.compute(u) { op?.isCancelled ?? true }
             DispatchQueue.main.async {
-                self.pending.remove(u)
-                self.cache[u] = s
-                self.version &+= 1
+                let me = FolderSizes.shared
+                if me.pending[u] === op { me.pending[u] = nil }
+                guard let s, !(op?.isCancelled ?? true) else { return }
+                me.cache[u] = s
+                me.bump()
             }
+        }
+        pending[u] = op
+        queue.addOperation(op)
+    }
+
+    /// Ko'p papka birdan tugasa jadval har safar qayta chizilmasin
+    private func bump() {
+        guard !bumpScheduled else { return }
+        bumpScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            self.bumpScheduled = false
+            self.version &+= 1
         }
     }
 
@@ -85,15 +137,23 @@ final class FolderSizes: ObservableObject {
         var p = u.standardizedFileURL
         while p.path != "/" {
             cache[p] = nil
+            // Eski hisob yangi o'zgarishdan oldingi natijani yozib qo'ymasin
+            if let op = pending[p] {
+                op.cancel(); pending[p] = nil
+                if !(interest[p]?.isEmpty ?? true) { enqueue(p) }
+            }
             p.deleteLastPathComponent()
         }
     }
 
-    nonisolated static func compute(_ u: URL) -> Int64 {
+    nonisolated static func compute(_ u: URL, cancelled: () -> Bool) -> Int64? {
         let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .isRegularFileKey]
         guard let en = FileManager.default.enumerator(at: u, includingPropertiesForKeys: keys, options: [], errorHandler: { _, _ in true }) else { return 0 }
         var total: Int64 = 0
+        var n = 0
         for case let f as URL in en {
+            n += 1
+            if n % 128 == 0 && cancelled() { return nil }
             guard let v = try? f.resourceValues(forKeys: Set(keys)), v.isRegularFile == true else { continue }
             total += Int64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0)
         }
@@ -103,6 +163,31 @@ final class FolderSizes: ObservableObject {
 
 // MARK: - Joylashuv
 
+/// displayName va ulangan disklar har safar diskdan so'ralmasin (sekin diskda oyna qotadi)
+enum DisplayNames {
+    private static let lock = NSLock()
+    private static var names: [String: (String, Date)] = [:]
+    private static var vols: (Set<String>, Date) = ([], .distantPast)
+
+    static func name(_ path: String) -> String {
+        lock.lock()
+        if let (n, t) = names[path], Date().timeIntervalSince(t) < 15 { lock.unlock(); return n }
+        lock.unlock()
+        let n = FileManager.default.displayName(atPath: path)
+        lock.lock(); names[path] = (n, Date()); if names.count > 500 { names.removeAll() }; lock.unlock()
+        return n
+    }
+
+    static func volumePaths() -> Set<String> {
+        lock.lock()
+        if Date().timeIntervalSince(vols.1) < 10 { let v = vols.0; lock.unlock(); return v }
+        lock.unlock()
+        let v = Set((FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? []).map { $0.path })
+        lock.lock(); vols = (v, Date()); lock.unlock()
+        return v
+    }
+}
+
 enum Location: Equatable {
     case folder(URL)
     /// Arxiv ichida: arxiv fayli va ichki yo'l ("" — ildiz)
@@ -110,7 +195,7 @@ enum Location: Equatable {
 
     var title: String {
         switch self {
-        case .folder(let u): return u.path == "/" ? (FileManager.default.displayName(atPath: "/")) : FileManager.default.displayName(atPath: u.path)
+        case .folder(let u): return DisplayNames.name(u.path)
         case .archive(let a, let p): return p.isEmpty ? a.lastPathComponent : (p as NSString).lastPathComponent
         }
     }
@@ -121,9 +206,9 @@ enum Location: Equatable {
         case .folder(let u):
             var out: [(String, Location)] = []
             var cur = u.standardizedFileURL
-            let vols = Set((FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? []).map { $0.path })
+            let vols = DisplayNames.volumePaths()
             while true {
-                out.insert((FileManager.default.displayName(atPath: cur.path), .folder(cur)), at: 0)
+                out.insert((DisplayNames.name(cur.path), .folder(cur)), at: 0)
                 if cur.path == "/" || vols.contains(cur.path) || cur.path == NSHomeDirectory() { break }
                 cur.deleteLastPathComponent()
             }
@@ -147,17 +232,19 @@ enum Location: Equatable {
 final class PaneModel: ObservableObject, Identifiable {
     let id = UUID()
     @Published private(set) var location: Location
-    @Published private(set) var items: [FileItem] = []
+    @Published private(set) var items: [FileItem] = [] { didSet { shownCache = nil } }
     @Published var selection: Set<URL> = []
-    @Published var sortKey: SortKey = .name
-    @Published var ascending = true
+    @Published var sortKey: SortKey = .name { didSet { shownCache = nil } }
+    @Published var ascending = true { didSet { shownCache = nil } }
     @Published private(set) var loading = false
     @Published var error: String?
     /// Ism bo'yicha tez filtr
-    @Published var filter = "" { didSet { if !selection.isEmpty { let vis = Set(shown.map(\.url)); let keep = selection.intersection(vis); if keep != selection { selection = keep } } } }
+    @Published var filter = "" { didSet { shownCache = nil; if !selection.isEmpty { let vis = Set(shown.map(\.url)); let keep = selection.intersection(vis); if keep != selection { selection = keep } } } }
     private var back: [Location] = []
     private var fwd: [Location] = []
     private var watcher: DispatchSourceFileSystemObject?
+    private var watchedPath: String?
+    private var watchGen = 0
     private var gen = 0
 
     init(_ loc: Location) { location = loc; reload() }
@@ -165,10 +252,18 @@ final class PaneModel: ObservableObject, Identifiable {
     var canBack: Bool { !back.isEmpty }
     var canForward: Bool { !fwd.isEmpty }
 
+    private var shownCache: [FileItem]?
+    private var shownVer = -1
+
+    /// Saralangan ro'yxat bir marta hisoblanadi (har chaqiruvda emas)
     var shown: [FileItem] {
+        let ver = sortKey == .size ? FolderSizes.shared.version : 0
+        if let c = shownCache, ver == shownVer { return c }
         let f = filter.trimmingCharacters(in: .whitespaces).lowercased()
         let base = f.isEmpty ? items : items.filter { $0.name.lowercased().contains(f) }
-        return base.sorted(by: comparator)
+        let r = base.sorted(by: comparator)
+        shownCache = r; shownVer = ver
+        return r
     }
 
     private func comparator(_ a: FileItem, _ b: FileItem) -> Bool {
@@ -211,13 +306,12 @@ final class PaneModel: ObservableObject, Identifiable {
         }
     }
 
-    func reload() {
+    func reload(silent: Bool = false) {
         gen += 1
         let g = gen
         let loc = location
         let hidden = FilesPrefs.showHidden
-        loading = true
-        error = nil
+        if !silent { loading = true; error = nil }
         watch()
         DispatchQueue.global(qos: .userInitiated).async {
             var out: [FileItem] = []
@@ -236,40 +330,56 @@ final class PaneModel: ObservableObject, Identifiable {
             }
             DispatchQueue.main.async {
                 guard g == self.gen else { return }
-                self.items = out
-                self.error = err
-                self.loading = false
+                if self.items != out { self.items = out }
+                if self.error != err { self.error = err }
+                if self.loading { self.loading = false }
                 let alive = Set(out.map(\.url))
                 self.selection = self.selection.filter { alive.contains($0) }
-                for i in out where i.isDir && i.archivePath == nil { FolderSizes.shared.request(i.url) }
+                FolderSizes.shared.request(out.filter { $0.isDir && $0.archivePath == nil }.map(\.url), owner: self.id)
             }
         }
     }
 
     /// Papka o'zgarsa — avtomatik yangilanadi
     private func watch() {
+        guard case .folder(let u) = location else { watcher?.cancel(); watcher = nil; watchedPath = nil; return }
+        if watchedPath == u.path && watcher != nil { return }
         watcher?.cancel(); watcher = nil
-        guard case .folder(let u) = location else { return }
-        let fd = open(u.path, O_EVTONLY)
-        guard fd >= 0 else { return }
-        let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete], queue: .main)
-        var pending = false
-        src.setEventHandler { [weak self] in
-            guard !pending else { return }
-            pending = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                pending = false
-                guard let self else { return }
-                FolderSizes.shared.invalidate(u)
-                self.reload()
+        watchedPath = u.path
+        watchGen &+= 1
+        let g = watchGen
+        // open() sekin/uyquda diskda qotadi — asosiy oqimda chaqirmaymiz
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let fd = open(u.path, O_EVTONLY)
+            guard fd >= 0 else { return }
+            DispatchQueue.main.async {
+                guard let self, g == self.watchGen else { close(fd); return }
+                let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete], queue: .main)
+                var pending = false
+                src.setEventHandler { [weak self] in
+                    guard !pending else { return }
+                    pending = true
+                    // Nusxalash paytida papka tez-tez o'zgaradi — kamroq yangilaymiz
+                    let delay = FileOps.shared.activeCount > 0 ? 1.5 : 0.25
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                        pending = false
+                        guard let self else { return }
+                        FolderSizes.shared.invalidate(u)
+                        self.reload(silent: true)
+                    }
+                }
+                src.setCancelHandler { close(fd) }
+                src.resume()
+                self.watcher = src
             }
         }
-        src.setCancelHandler { close(fd) }
-        src.resume()
-        watcher = src
     }
 
-    deinit { watcher?.cancel() }
+    deinit {
+        watcher?.cancel()
+        let me = id
+        Task { @MainActor in FolderSizes.shared.release(owner: me) }
+    }
 }
 
 // MARK: - Tab (ikki panel)
