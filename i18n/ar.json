@@ -641,5 +641,13 @@
  "WIDGETS": "الويدجت",
  "WINDOWS": "النوافذ",
  "Search settings": "بحث في الإعدادات",
- "Cancelled": "أُلغي"
+ "Cancelled": "أُلغي",
+ "Add a folder (you can also drop one here)": "إضافة مجلد (يمكنك أيضًا إسقاطه هنا)",
+ "Add to Sidebar": "إضافة إلى الشريط الجانبي",
+ "Remove from Sidebar": "إزالة من الشريط الجانبي",
+ "Folders to add to the sidebar": "المجلدات المراد إضافتها إلى الشريط الجانبي",
+ "Convert to {0}": "تحويل إلى {0}",
+ "{0} sec": "{0} ث",
+ "{0} h {1} min": "{0} س {1} د",
+ "~{0} left": "متبقي ~{0}"
 }

@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 final class BlockItem: NSMenuItem {
     private let block: () -> Void
@@ -68,6 +69,11 @@ extension FinderState {
             sep()
             add(T("Yölni nusxalaş", "Copy Path", "Скопировать путь"), symbol: "link") { [weak self] in self?.copyPath() }
             add(T("Terminalda oçiş", "Open in Terminal", "Открыть в Терминале"), symbol: "terminal") { [weak self] in self?.openTerminal() }
+            if let f = folder {
+                let pinned = SidebarFolders.shared.contains(f)
+                add(pinned ? T("Yan paneldan öçiriş", "Remove from Sidebar", "Убрать из боковой панели") : T("Yan panelga qöşiş", "Add to Sidebar", "Добавить в боковую панель"),
+                    symbol: pinned ? "sidebar.left" : "pin") { SidebarFolders.shared.toggle(f) }
+            }
             sep()
             add(T("Yaşirin fayllar", "Show Hidden Files", "Показывать скрытые файлы"), key: ".", mods: [.command, .shift], symbol: "eye") { [weak self] in self?.toggleHidden() }
             m.items.last?.state = hiddenOn ? .on : .off
@@ -128,6 +134,7 @@ extension FinderState {
             }
         }
         add(T("Elementlar bilan yangi papka", "New Folder with Items", "Новая папка с объектами"), key: "i", mods: [.command, .shift], symbol: "folder.badge.plus") { [weak self] in self?.newFolder(withSelection: true) }
+        if let conv = convertMenuItem(sel) { m.addItem(conv) }
         if sel.contains(where: { ["heic", "heif"].contains($0.ext) }) {
             add(T("HEIC → JPG ögiriş…", "Convert HEIC → JPG…", "HEIC → JPG…"), symbol: "photo") { [weak self] in self?.convertHEIC() }
         }
@@ -137,6 +144,11 @@ extension FinderState {
         sep()
         add(T("Yölni nusxalaş", "Copy Path", "Скопировать путь"), symbol: "link") { [weak self] in self?.copyPath() }
         add(T("Terminalda oçiş", "Open in Terminal", "Открыть в Терминале"), symbol: "terminal") { [weak self] in self?.openTerminal() }
+        if let s = single, s.isDir, !s.isPackage {
+            let pinned = SidebarFolders.shared.contains(s.url)
+            add(pinned ? T("Yan paneldan öçiriş", "Remove from Sidebar", "Убрать из боковой панели") : T("Yan panelga qöşiş", "Add to Sidebar", "Добавить в боковую панель"),
+                symbol: pinned ? "sidebar.left" : "pin") { SidebarFolders.shared.toggle(s.url) }
+        }
         if let s = single, s.isFolderLike {
             // papka nomi bo'yicha qidiruv palitrasi
             add(T("Bu papkada qidiriş", "Search in This Folder", "Искать в этой папке"), symbol: "magnifyingglass") { [weak self] in
@@ -158,6 +170,46 @@ extension FinderState {
         tags.submenu = tm
         m.addItem(tags)
         return m
+    }
+
+    /// Tanlangan fayllarni bir bosişda boshqa formatga ögiriş (audio/video yoki rasm)
+    func convertMenuItem(_ sel: [FileItem]) -> NSMenuItem? {
+        let files = sel.filter { $0.archivePath == nil && !$0.isDir }
+        guard !files.isEmpty, files.count == sel.count else { return nil }
+        func kind(_ i: FileItem) -> Int? {
+            guard let t = UTType(filenameExtension: i.ext.lowercased()) else { return nil }
+            if t.conforms(to: .image) { return 1 }
+            if t.conforms(to: .audiovisualContent) { return 2 }
+            return nil
+        }
+        let kinds = files.map(kind)
+        guard let first = kinds.first, let k = first, kinds.allSatisfy({ $0 == k }) else { return nil }
+        let formats: [ConvFormat] = k == 1 ? [.png, .jpg3000, .webp] : [.mp3, .wav24, .flac, .m4a, .mp4]
+        let urls = files.map(\.url)
+        let last = ConverterModel.shared.format
+        func run(_ f: ConvFormat) {
+            let cm = ConverterModel.shared
+            cm.pending = []
+            cm.add(urls)
+            cm.format = f
+            cm.start()
+            ConverterWindow.show(files: [])
+        }
+        let item = NSMenuItem(title: T("Ögiriş", "Convert", "Конвертировать"), action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil)
+        let sub = NSMenu()
+        if formats.contains(last) {
+            let top = BlockItem(T("\(last.title) ga ögiriş", "Convert to \(last.title)", "В \(last.title)")) { run(last) }
+            sub.addItem(top)
+            sub.addItem(.separator())
+        }
+        for f in formats {
+            let it = BlockItem(f.title) { run(f) }
+            if f == last { it.state = .on }
+            sub.addItem(it)
+        }
+        item.submenu = sub
+        return item
     }
 
     func newFileMenu() -> NSMenu {

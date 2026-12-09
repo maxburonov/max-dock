@@ -641,5 +641,13 @@
  "WIDGETS": "WIDGETS",
  "WINDOWS": "VENTANAS",
  "Search settings": "Buscar en ajustes",
- "Cancelled": "Cancelado"
+ "Cancelled": "Cancelado",
+ "Add a folder (you can also drop one here)": "Añadir carpeta (también puedes soltarla aquí)",
+ "Add to Sidebar": "Añadir a la barra lateral",
+ "Remove from Sidebar": "Quitar de la barra lateral",
+ "Folders to add to the sidebar": "Carpetas para la barra lateral",
+ "Convert to {0}": "Convertir a {0}",
+ "{0} sec": "{0} s",
+ "{0} h {1} min": "{0} h {1} min",
+ "~{0} left": "quedan ~{0}"
 }

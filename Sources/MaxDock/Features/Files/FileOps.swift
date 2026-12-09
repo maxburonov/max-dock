@@ -298,6 +298,8 @@ private final class Worker {
     var total: Int64 = 1, copied: Int64 = 0
     var onProgress: ((Double, String) -> Void)?
     private var lastReport = Date.distantPast
+    private var speed: Double = 0
+    private var speedT = Date(), speedB: Int64 = 0
 
     init(dest: URL, move: Bool, plan: ConflictPlan, ctl: JobControl) {
         self.dest = dest; self.move = move; self.plan = plan; self.ctl = ctl
@@ -306,6 +308,7 @@ private final class Worker {
 
     func run(_ srcs: [URL]) {
         total = max(1, srcs.reduce(0) { $0 + Worker.bytes($1, cancelled: { [ctl] in ctl.cancelled }) })
+        speedT = Date(); speedB = 0
         for s in srcs {
             guard !ctl.cancelled else { break }
             let sameFolder = s.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL
@@ -340,11 +343,32 @@ private final class Worker {
 
     private func waitIfPaused() { while ctl.paused && !ctl.cancelled { Thread.sleep(forTimeInterval: 0.2) } }
 
+    static func duration(_ sec: Double) -> String {
+        let s = Int(sec.rounded())
+        if s < 60 { return T("\(max(1, s)) soniya", "\(max(1, s)) sec", "\(max(1, s)) сек") }
+        if s < 3600 { return T("\(s / 60) daqiqa", "\(s / 60) min", "\(s / 60) мин") }
+        return T("\(s / 3600) soat \((s % 3600) / 60) daqiqa", "\(s / 3600) h \((s % 3600) / 60) min", "\(s / 3600) ч \((s % 3600) / 60) мин")
+    }
+
     private func report(force: Bool = false) {
-        guard force || Date().timeIntervalSince(lastReport) > 0.15 else { return }
-        lastReport = Date()
+        let now = Date()
+        guard force || now.timeIntervalSince(lastReport) > 0.15 else { return }
+        lastReport = now
+        // Tezlik — oxirgi soniyalar bo'yicha silliqlanadi
+        let dt = now.timeIntervalSince(speedT)
+        if dt >= 0.7 {
+            let inst = Double(copied - speedB) / dt
+            speed = speed == 0 ? inst : speed * 0.6 + inst * 0.4
+            speedT = now; speedB = copied
+        }
         let p = min(1, Double(copied) / Double(total))
-        onProgress?(p, "\(Fmt.size(copied)) / \(Fmt.size(total))")
+        var d = "\(Fmt.size(copied)) / \(Fmt.size(total))"
+        if !force, speed > 64 * 1024 {
+            d += " · \(Fmt.size(Int64(speed)))/s"
+            let left = Double(max(0, total - copied)) / speed
+            if left.isFinite, p < 0.995 { d += " · " + T("~\(Worker.duration(left)) qoldi", "~\(Worker.duration(left)) left", "осталось ~\(Worker.duration(left))") }
+        }
+        onProgress?(p, d)
     }
 
     private func sameVolume(_ a: URL, _ b: URL) -> Bool {

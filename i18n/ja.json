@@ -641,5 +641,13 @@
  "WIDGETS": "ウィジェット",
  "WINDOWS": "ウィンドウ",
  "Search settings": "設定を検索",
- "Cancelled": "キャンセルしました"
+ "Cancelled": "キャンセルしました",
+ "Add a folder (you can also drop one here)": "フォルダを追加（ここにドロップも可）",
+ "Add to Sidebar": "サイドバーに追加",
+ "Remove from Sidebar": "サイドバーから削除",
+ "Folders to add to the sidebar": "サイドバーに追加するフォルダ",
+ "Convert to {0}": "{0} に変換",
+ "{0} sec": "{0}秒",
+ "{0} h {1} min": "{0}時間{1}分",
+ "~{0} left": "残り約{0}"
 }
