@@ -30,14 +30,21 @@ final class Volumes: ObservableObject {
     }
 
     private var refreshing = false, again = false
+    private var scanStart = Date.distantPast
+    private var scanGen = 0
 
     /// Disklarni asosiy oqimdan tashqarida o'qiydi (sekin/uyquda disk oynani qotirmasin)
     func refresh() {
-        if refreshing { again = true; return }
+        // Osilib qolgan (o'lik tarmoq disk) skanerni 20 soniyadan keyin tashlab yuboramiz
+        if refreshing && Date().timeIntervalSince(scanStart) < 20 { again = true; return }
         refreshing = true
+        scanStart = Date()
+        scanGen += 1
+        let gen = scanGen
         DispatchQueue.global(qos: .utility).async {
             let out = Volumes.scan()
             DispatchQueue.main.async {
+                guard gen == self.scanGen else { return }
                 self.list = out
                 self.refreshing = false
                 if self.again { self.again = false; self.refresh() }

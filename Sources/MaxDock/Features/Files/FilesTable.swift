@@ -19,9 +19,16 @@ struct TableHooks {
 enum FileIcons {
     private static var cache: [String: NSImage] = [:]
 
+    /// Maxsus ikonkali papkalar (Yuklamalar, Ish stoli...) — uy papkasining bevosita ichidagilar
+    static func special(_ u: URL) -> Bool {
+        let parent = u.deletingLastPathComponent().path
+        return parent == NSHomeDirectory() || parent == "/" || parent == "/System" || parent == "/Library"
+    }
+
     static func icon(for item: FileItem) -> NSImage {
         let key: String
         if item.archivePath != nil { key = item.isDir ? "a:dir" : "a:" + item.ext }
+        else if item.isDir && !item.isPackage && item.ext.isEmpty && !FileIcons.special(item.url) { key = "dir" }
         else if item.isDir || item.ext.isEmpty { key = item.url.path }
         else { key = "e:" + item.ext }
         if let i = cache[key] { return i }
@@ -30,6 +37,8 @@ enum FileIcons {
         if item.archivePath != nil {
             img = item.isDir ? NSWorkspace.shared.icon(for: .folder)
                              : NSWorkspace.shared.icon(for: UTType(filenameExtension: item.ext) ?? .data)
+        } else if key == "dir" {
+            img = NSWorkspace.shared.icon(for: .folder)
         } else if item.isDir || item.ext.isEmpty {
             img = NSWorkspace.shared.icon(forFile: item.url.path)
         } else {
@@ -181,7 +190,7 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
             if item.isDir && !item.isPackage {
                 if item.archivePath != nil { s = "—" }
                 else if let b = FolderSizes.shared.size(item.url) { s = Fmt.size(b) }
-                else { s = FilesPrefs.folderSizes ? "…" : "—" }
+                else { s = FilesPrefs.folderSizes && !FolderSizes.skip(item.url) ? "…" : "—" }
             } else if item.isPackage {
                 s = FolderSizes.shared.size(item.url).map { Fmt.size($0) } ?? Fmt.size(item.size)
             } else { s = Fmt.size(item.size) }
@@ -318,7 +327,8 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
         if urls.contains(where: { dest.path == $0.path || dest.path.hasPrefix($0.path + "/") }) { return [] }
         // Bir xil papkaga ko'chirish ma'nosiz
         if urls.allSatisfy({ $0.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL }) && !NSEvent.modifierFlags.contains(.option) { return [] }
-        let sameVolume = Volumes.shared.volume(of: urls[0])?.url == Volumes.shared.volume(of: dest)?.url
+        let va = Volumes.shared.volume(of: urls[0]), vb = Volumes.shared.volume(of: dest)
+        let sameVolume = va != nil && va?.url == vb?.url
         let mods = NSEvent.modifierFlags
         let op: NSDragOperation
         if mods.contains(.option) { op = .copy }

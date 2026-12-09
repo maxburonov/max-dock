@@ -61,6 +61,7 @@ final class FolderSizes: ObservableObject {
     private var cache: [URL: Int64] = [:]
     private var pending: [URL: Operation] = [:]
     private var owned: [UUID: Set<URL>] = [:]
+    private var interest: [URL: Set<UUID>] = [:]
     private var bumpScheduled = false
     private let queue: OperationQueue = {
         let q = OperationQueue(); q.maxConcurrentOperationCount = 1; q.qualityOfService = .utility; return q
@@ -78,29 +79,47 @@ final class FolderSizes: ObservableObject {
         return false
     }
 
-    /// Panel ko'rsatayotgan papkalar. Panel boshqa joyga o'tsa, eski hisoblar bekor qilinadi.
+    /// Panel ko'rsatayotgan papkalar. Hech bir panel kerak qilmagan hisob bekor qilinadi.
     func request(_ urls: [URL], owner: UUID) {
         guard FilesPrefs.folderSizes else { return }
         let want = Set(urls.map(\.standardizedFileURL))
-        for u in owned[owner] ?? [] where !want.contains(u) {
+        for u in owned[owner] ?? [] where !want.contains(u) { drop(u, owner) }
+        owned[owner] = want
+        for u in want {
+            interest[u, default: []].insert(owner)
+            if cache[u] == nil && pending[u] == nil { enqueue(u) }
+        }
+    }
+
+    /// Panel yoki tab yopilganda
+    func release(owner: UUID) {
+        for u in owned[owner] ?? [] { drop(u, owner) }
+        owned[owner] = nil
+    }
+
+    private func drop(_ u: URL, _ owner: UUID) {
+        interest[u]?.remove(owner)
+        if interest[u]?.isEmpty ?? true {
+            interest[u] = nil
             if let op = pending[u] { op.cancel(); pending[u] = nil }
         }
-        owned[owner] = want
-        for u in want where cache[u] == nil && pending[u] == nil && !FolderSizes.skip(u) {
-            let op = BlockOperation()
-            op.addExecutionBlock { [weak op] in
-                let s = FolderSizes.compute(u) { op?.isCancelled ?? true }
-                DispatchQueue.main.async {
-                    let me = FolderSizes.shared
-                    if me.pending[u] === op { me.pending[u] = nil }
-                    guard let s else { return }
-                    me.cache[u] = s
-                    me.bump()
-                }
+    }
+
+    private func enqueue(_ u: URL) {
+        guard !FolderSizes.skip(u), pending[u] == nil else { return }
+        let op = BlockOperation()
+        op.addExecutionBlock { [weak op] in
+            let s = FolderSizes.compute(u) { op?.isCancelled ?? true }
+            DispatchQueue.main.async {
+                let me = FolderSizes.shared
+                if me.pending[u] === op { me.pending[u] = nil }
+                guard let s, !(op?.isCancelled ?? true) else { return }
+                me.cache[u] = s
+                me.bump()
             }
-            pending[u] = op
-            queue.addOperation(op)
         }
+        pending[u] = op
+        queue.addOperation(op)
     }
 
     /// Ko'p papka birdan tugasa jadval har safar qayta chizilmasin
@@ -118,6 +137,11 @@ final class FolderSizes: ObservableObject {
         var p = u.standardizedFileURL
         while p.path != "/" {
             cache[p] = nil
+            // Eski hisob yangi o'zgarishdan oldingi natijani yozib qo'ymasin
+            if let op = pending[p] {
+                op.cancel(); pending[p] = nil
+                if !(interest[p]?.isEmpty ?? true) { enqueue(p) }
+            }
             p.deleteLastPathComponent()
         }
     }
@@ -219,6 +243,8 @@ final class PaneModel: ObservableObject, Identifiable {
     private var back: [Location] = []
     private var fwd: [Location] = []
     private var watcher: DispatchSourceFileSystemObject?
+    private var watchedPath: String?
+    private var watchGen = 0
     private var gen = 0
 
     init(_ loc: Location) { location = loc; reload() }
@@ -280,13 +306,12 @@ final class PaneModel: ObservableObject, Identifiable {
         }
     }
 
-    func reload() {
+    func reload(silent: Bool = false) {
         gen += 1
         let g = gen
         let loc = location
         let hidden = FilesPrefs.showHidden
-        loading = true
-        error = nil
+        if !silent { loading = true; error = nil }
         watch()
         DispatchQueue.global(qos: .userInitiated).async {
             var out: [FileItem] = []
@@ -305,9 +330,9 @@ final class PaneModel: ObservableObject, Identifiable {
             }
             DispatchQueue.main.async {
                 guard g == self.gen else { return }
-                self.items = out
-                self.error = err
-                self.loading = false
+                if self.items != out { self.items = out }
+                if self.error != err { self.error = err }
+                if self.loading { self.loading = false }
                 let alive = Set(out.map(\.url))
                 self.selection = self.selection.filter { alive.contains($0) }
                 FolderSizes.shared.request(out.filter { $0.isDir && $0.archivePath == nil }.map(\.url), owner: self.id)
@@ -317,28 +342,44 @@ final class PaneModel: ObservableObject, Identifiable {
 
     /// Papka o'zgarsa — avtomatik yangilanadi
     private func watch() {
+        guard case .folder(let u) = location else { watcher?.cancel(); watcher = nil; watchedPath = nil; return }
+        if watchedPath == u.path && watcher != nil { return }
         watcher?.cancel(); watcher = nil
-        guard case .folder(let u) = location else { return }
-        let fd = open(u.path, O_EVTONLY)
-        guard fd >= 0 else { return }
-        let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete], queue: .main)
-        var pending = false
-        src.setEventHandler { [weak self] in
-            guard !pending else { return }
-            pending = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                pending = false
-                guard let self else { return }
-                FolderSizes.shared.invalidate(u)
-                self.reload()
+        watchedPath = u.path
+        watchGen &+= 1
+        let g = watchGen
+        // open() sekin/uyquda diskda qotadi — asosiy oqimda chaqirmaymiz
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let fd = open(u.path, O_EVTONLY)
+            guard fd >= 0 else { return }
+            DispatchQueue.main.async {
+                guard let self, g == self.watchGen else { close(fd); return }
+                let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete], queue: .main)
+                var pending = false
+                src.setEventHandler { [weak self] in
+                    guard !pending else { return }
+                    pending = true
+                    // Nusxalash paytida papka tez-tez o'zgaradi — kamroq yangilaymiz
+                    let delay = FileOps.shared.activeCount > 0 ? 1.5 : 0.25
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                        pending = false
+                        guard let self else { return }
+                        FolderSizes.shared.invalidate(u)
+                        self.reload(silent: true)
+                    }
+                }
+                src.setCancelHandler { close(fd) }
+                src.resume()
+                self.watcher = src
             }
         }
-        src.setCancelHandler { close(fd) }
-        src.resume()
-        watcher = src
     }
 
-    deinit { watcher?.cancel() }
+    deinit {
+        watcher?.cancel()
+        let me = id
+        Task { @MainActor in FolderSizes.shared.release(owner: me) }
+    }
 }
 
 // MARK: - Tab (ikki panel)

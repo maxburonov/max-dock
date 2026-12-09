@@ -476,7 +476,7 @@ struct PreviewPanel: View {
     }
 
     private func sizeText(_ it: FileItem) -> String {
-        if it.isDir { return FolderSizes.shared.size(it.url).map { Fmt.size($0) } ?? "…" }
+        if it.isDir { return FolderSizes.shared.size(it.url).map { Fmt.size($0) } ?? (FolderSizes.skip(it.url) ? "—" : "…") }
         return Fmt.size(it.size)
     }
 
@@ -612,7 +612,8 @@ extension FinderState {
             Task { @MainActor in
                 let urls = box.all
                 guard !urls.isEmpty else { return }
-                let same = Volumes.shared.volume(of: urls[0])?.url == Volumes.shared.volume(of: dest)?.url
+                let va = Volumes.shared.volume(of: urls[0]), vb = Volumes.shared.volume(of: dest)
+                let same = va != nil && va?.url == vb?.url
                 let copy = NSEvent.modifierFlags.contains(.option) || !same
                 self.dropped(urls, to: dest, copy: copy)
             }

@@ -81,6 +81,7 @@ final class FileJob: ObservableObject, Identifiable {
     let dest: URL
     let plan: ConflictPlan
     let control = JobControl()
+    lazy var icon: NSImage = NSWorkspace.shared.icon(forFile: sources.first?.path ?? "/")
     @Published var state: State = .waiting
     @Published var progress: Double = 0
     @Published var detail = ""
@@ -96,14 +97,14 @@ final class FileJob: ObservableObject, Identifiable {
 
     var doneTitle: String {
         let n = sources.count == 1 ? "“\(sources[0].lastPathComponent)”" : T("\(sources.count) ta element", "\(sources.count) items", "\(sources.count) объектов")
-        let d = "“\(FileManager.default.displayName(atPath: dest.path))”"
+        let d = "“\(DisplayNames.name(dest.path))”"
         return move ? T("\(n) → \(d) ga köçirildi", "Moved \(n) to \(d)", "\(n) перемещено в \(d)")
                     : T("\(n) → \(d) ga nusxalandi", "Copied \(n) to \(d)", "\(n) скопировано в \(d)")
     }
 
     var title: String {
         let n = sources.count == 1 ? "“\(sources[0].lastPathComponent)”" : T("\(sources.count) ta element", "\(sources.count) items", "\(sources.count) объектов")
-        let d = "“\(FileManager.default.displayName(atPath: dest.path))”"
+        let d = "“\(DisplayNames.name(dest.path))”"
         return move ? T("\(n) → \(d) ga köçirilmoqda", "Moving \(n) to \(d)", "Перемещение \(n) в \(d)")
                     : T("\(n) → \(d) ga nusxalanmoqda", "Copying \(n) to \(d)", "Копирование \(n) в \(d)")
     }
@@ -145,13 +146,10 @@ final class FileOps: ObservableObject {
 
     /// Yuqori darajadagi to'qnashuvlarni so'rab, keyin navbatga qo'yadi
     func transfer(_ srcs: [URL], to dest: URL, move: Bool, window: NSWindow?) {
-        let fm = FileManager.default
-        var srcs = srcs.filter { $0.standardizedFileURL != dest.standardizedFileURL && !dest.path.hasPrefix($0.path + "/") }
-        if move { srcs = srcs.filter { $0.deletingLastPathComponent().standardizedFileURL != dest.standardizedFileURL } }
-        guard !srcs.isEmpty else { return }
-        // Bir joyga nusxa — "nom 2"
-        let sameFolder = srcs.filter { $0.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL }
-        let conflicts = srcs.filter { !sameFolder.contains($0) && fm.fileExists(atPath: dest.appendingPathComponent($0.lastPathComponent).path) }
+        var list = srcs.filter { $0.standardizedFileURL != dest.standardizedFileURL && !dest.path.hasPrefix($0.path + "/") }
+        if move { list = list.filter { $0.deletingLastPathComponent().standardizedFileURL != dest.standardizedFileURL } }
+        guard !list.isEmpty else { return }
+        let srcs = list
         let enqueue: (ConflictPlan) -> Void = { plan in
             let job = FileJob(move: move, sources: srcs, dest: dest, plan: plan)
             self.jobs.append(job)
@@ -159,9 +157,18 @@ final class FileOps: ObservableObject {
             JobsWindow.showIfBusy()
             self.pump()
         }
-        if conflicts.isEmpty { enqueue(ConflictPlan()); return }
-        ConflictSheet.ask(conflicts: conflicts, dest: dest, window: window) { plan in
-            if let plan { enqueue(plan) }
+        // To'qnashuvlarni fonda tekshiramiz (sekin diskda oyna qotmasin)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let fm = FileManager.default
+            // Bir joyga nusxa — "nom 2"
+            let sameFolder = srcs.filter { $0.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL }
+            let conflicts = srcs.filter { !sameFolder.contains($0) && fm.fileExists(atPath: dest.appendingPathComponent($0.lastPathComponent).path) }
+            DispatchQueue.main.async {
+                if conflicts.isEmpty { enqueue(ConflictPlan()); return }
+                ConflictSheet.ask(conflicts: conflicts, dest: dest, window: window) { plan in
+                    if let plan { enqueue(plan) }
+                }
+            }
         }
     }
 

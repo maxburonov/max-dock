@@ -171,7 +171,7 @@ struct CopyJobRow: View {
     @ObservedObject var job: FileJob
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: job.sources.first?.path ?? "/")).resizable().frame(width: 34, height: 34)
+            Image(nsImage: job.icon).resizable().frame(width: 34, height: 34)
             VStack(alignment: .leading, spacing: 5) {
                 Text(job.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
                 ProgressView(value: job.progress).progressViewStyle(.linear)
