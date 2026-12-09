@@ -641,5 +641,15 @@
  "WIDGETS": "WIDGETS",
  "WINDOWS": "FENÊTRES",
  "Search settings": "Rechercher dans les réglages",
- "Cancelled": "Annulé"
+ "Cancelled": "Annulé",
+ "Add a folder (you can also drop one here)": "Ajouter un dossier (ou le déposer ici)",
+ "Add to Sidebar": "Ajouter à la barre latérale",
+ "Remove from Sidebar": "Retirer de la barre latérale",
+ "Folders to add to the sidebar": "Dossiers à ajouter à la barre latérale",
+ "Convert to {0}": "Convertir en {0}",
+ "{0} sec": "{0} s",
+ "{0} h {1} min": "{0} h {1} min",
+ "~{0} left": "~{0} restantes",
+ "Converter is busy": "Le convertisseur est occupé",
+ "Files were queued": "Fichiers mis en file d’attente"
 }

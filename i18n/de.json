@@ -641,5 +641,15 @@
  "WIDGETS": "WIDGETS",
  "WINDOWS": "FENSTER",
  "Search settings": "Einstellungen durchsuchen",
- "Cancelled": "Abgebrochen"
+ "Cancelled": "Abgebrochen",
+ "Add a folder (you can also drop one here)": "Ordner hinzufügen (auch per Ziehen möglich)",
+ "Add to Sidebar": "Zur Seitenleiste hinzufügen",
+ "Remove from Sidebar": "Aus der Seitenleiste entfernen",
+ "Folders to add to the sidebar": "Ordner für die Seitenleiste",
+ "Convert to {0}": "In {0} umwandeln",
+ "{0} sec": "{0} Sek.",
+ "{0} h {1} min": "{0} Std. {1} Min.",
+ "~{0} left": "noch ~{0}",
+ "Converter is busy": "Konverter ist beschäftigt",
+ "Files were queued": "Dateien wurden in die Warteschlange gestellt"
 }

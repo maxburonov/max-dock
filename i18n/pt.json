@@ -641,5 +641,15 @@
  "WIDGETS": "WIDGETS",
  "WINDOWS": "JANELAS",
  "Search settings": "Pesquisar ajustes",
- "Cancelled": "Cancelado"
+ "Cancelled": "Cancelado",
+ "Add a folder (you can also drop one here)": "Adicionar pasta (também pode largá-la aqui)",
+ "Add to Sidebar": "Adicionar à barra lateral",
+ "Remove from Sidebar": "Remover da barra lateral",
+ "Folders to add to the sidebar": "Pastas para a barra lateral",
+ "Convert to {0}": "Converter para {0}",
+ "{0} sec": "{0} s",
+ "{0} h {1} min": "{0} h {1} min",
+ "~{0} left": "faltam ~{0}",
+ "Converter is busy": "O conversor está ocupado",
+ "Files were queued": "Ficheiros adicionados à fila"
 }

@@ -641,5 +641,15 @@
  "WIDGETS": "小组件",
  "WINDOWS": "窗口",
  "Search settings": "搜索设置",
- "Cancelled": "已取消"
+ "Cancelled": "已取消",
+ "Add a folder (you can also drop one here)": "添加文件夹（也可拖放到此处）",
+ "Add to Sidebar": "添加到边栏",
+ "Remove from Sidebar": "从边栏移除",
+ "Folders to add to the sidebar": "要添加到边栏的文件夹",
+ "Convert to {0}": "转换为 {0}",
+ "{0} sec": "{0} 秒",
+ "{0} h {1} min": "{0} 小时 {1} 分钟",
+ "~{0} left": "剩余约 {0}",
+ "Converter is busy": "转换器正忙",
+ "Files were queued": "文件已加入队列"
 }

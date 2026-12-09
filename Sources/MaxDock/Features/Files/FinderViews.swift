@@ -77,6 +77,7 @@ struct MainColumn: View {
 struct SidebarView: View {
     @ObservedObject var st: FinderState
     @ObservedObject var vols: Volumes
+    @ObservedObject var mine = SidebarFolders.shared
 
     private struct Fav: Identifiable { let id = UUID(); let title: String; let icon: String; let url: URL }
 
@@ -103,10 +104,27 @@ struct SidebarView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 1) {
-                header(T("Sevimlilar", "Favorites", "Избранное"))
+                HStack {
+                    header(T("Sevimlilar", "Favorites", "Избранное"))
+                    Spacer(minLength: 0)
+                    Button { SidebarFolders.shared.choose() } label: {
+                        Image(systemName: "plus").font(.system(size: 11, weight: .semibold)).foregroundColor(.accentColor)
+                            .frame(width: 22, height: 22).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).padding(.top, 10).padding(.trailing, 6)
+                    .help(T("Papka qöşiş (papkani şu yerga tortsa ham bölaveradi)", "Add a folder (you can also drop one here)", "Добавить папку (можно перетащить сюда)"))
+                }
+                .onDrop(of: [UTType.fileURL], isTargeted: nil) { p in SidebarFolders.shared.drop(p) }
                 ForEach(favorites, id: \.url) { f in
                     SideRow(icon: f.icon, title: f.title, selected: here(f.url)) { st.pane.go(.folder(f.url)) }
                         .onDrop(of: [UTType.fileURL], isTargeted: nil) { p in st.dropProviders(p, to: f.url); return true }
+                }
+                ForEach(mine.list, id: \.self) { u in
+                    SideRow(icon: "folder", title: u.lastPathComponent, selected: here(u)) { st.pane.go(.folder(u)) }
+                        .onDrop(of: [UTType.fileURL], isTargeted: nil) { p in st.dropProviders(p, to: u); return true }
+                        .contextMenu {
+                            Button(T("Yan paneldan öçiriş", "Remove from Sidebar", "Убрать из боковой панели")) { SidebarFolders.shared.remove(u) }
+                        }
                 }
                 header(T("Disklar", "Locations", "Устройства"))
                 ForEach(vols.list) { v in

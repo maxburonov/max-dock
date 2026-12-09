@@ -641,5 +641,15 @@
  "WIDGETS": "WIDGET’LAR",
  "WINDOWS": "PENCERELER",
  "Search settings": "Ayarlarda ara",
- "Cancelled": "İptal edildi"
+ "Cancelled": "İptal edildi",
+ "Add a folder (you can also drop one here)": "Klasör ekle (buraya sürükleyebilirsiniz)",
+ "Add to Sidebar": "Kenar çubuğuna ekle",
+ "Remove from Sidebar": "Kenar çubuğundan kaldır",
+ "Folders to add to the sidebar": "Kenar çubuğuna eklenecek klasörler",
+ "Convert to {0}": "{0} biçimine dönüştür",
+ "{0} sec": "{0} sn",
+ "{0} h {1} min": "{0} sa {1} dk",
+ "~{0} left": "~{0} kaldı",
+ "Converter is busy": "Dönüştürücü meşgul",
+ "Files were queued": "Dosyalar sıraya eklendi"
 }

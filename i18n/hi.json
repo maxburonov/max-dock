@@ -641,5 +641,15 @@
  "WIDGETS": "विजेट",
  "WINDOWS": "विंडो",
  "Search settings": "सेटिंग्स खोजें",
- "Cancelled": "रद्द किया गया"
+ "Cancelled": "रद्द किया गया",
+ "Add a folder (you can also drop one here)": "फ़ोल्डर जोड़ें (यहाँ खींचकर भी छोड़ सकते हैं)",
+ "Add to Sidebar": "साइडबार में जोड़ें",
+ "Remove from Sidebar": "साइडबार से हटाएँ",
+ "Folders to add to the sidebar": "साइडबार में जोड़ने के लिए फ़ोल्डर",
+ "Convert to {0}": "{0} में बदलें",
+ "{0} sec": "{0} सेकंड",
+ "{0} h {1} min": "{0} घं {1} मि",
+ "~{0} left": "~{0} शेष",
+ "Converter is busy": "कन्वर्टर व्यस्त है",
+ "Files were queued": "फ़ाइलें कतार में जोड़ी गईं"
 }
