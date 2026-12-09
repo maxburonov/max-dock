@@ -649,5 +649,7 @@
  "Convert to {0}": "In {0} umwandeln",
  "{0} sec": "{0} Sek.",
  "{0} h {1} min": "{0} Std. {1} Min.",
- "~{0} left": "noch ~{0}"
+ "~{0} left": "noch ~{0}",
+ "Converter is busy": "Konverter ist beschäftigt",
+ "Files were queued": "Dateien wurden in die Warteschlange gestellt"
 }

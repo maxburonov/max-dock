@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 // MARK: - Tez konvertor
 
 enum ConvFormat: String, CaseIterable, Identifiable {
-    case mp3, wav24, flac, m4a, mp4, jpg3000, png, webp
+    case mp3, wav24, flac, m4a, mp4, jpg, jpg3000, png, webp
     var id: String { rawValue }
 
     var title: String {
@@ -17,6 +17,7 @@ enum ConvFormat: String, CaseIterable, Identifiable {
         case .flac: return "FLAC"
         case .m4a: return "M4A (AAC)"
         case .mp4: return "MP4 (H.264)"
+        case .jpg: return "JPG"
         case .jpg3000: return "JPG 3000×3000"
         case .png: return "PNG"
         case .webp: return "WebP"
@@ -30,13 +31,14 @@ enum ConvFormat: String, CaseIterable, Identifiable {
         case .flac: return "flac"
         case .m4a: return "m4a"
         case .mp4: return "mp4"
+        case .jpg: return "jpg"
         case .jpg3000: return "jpg"
         case .png: return "png"
         case .webp: return "webp"
         }
     }
 
-    var isImage: Bool { [.jpg3000, .png, .webp].contains(self) }
+    var isImage: Bool { [.jpg, .jpg3000, .png, .webp].contains(self) }
     var isAudio: Bool { [.mp3, .wav24, .flac, .m4a].contains(self) }
 }
 
@@ -240,6 +242,8 @@ enum Convert {
         var props: [CFString: Any] = [:]
         if format == .jpg3000 {
             img = try squareCrop(img, side: 3000)
+        }
+        if format == .jpg3000 || format == .jpg {
             type = .jpeg
             props[kCGImageDestinationLossyCompressionQuality] = 0.92
         }

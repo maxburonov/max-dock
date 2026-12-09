@@ -111,7 +111,7 @@ struct SidebarView: View {
                         Image(systemName: "plus").font(.system(size: 11, weight: .semibold)).foregroundColor(.accentColor)
                             .frame(width: 22, height: 22).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).padding(.top, 10)
+                    .buttonStyle(.plain).padding(.top, 10).padding(.trailing, 6)
                     .help(T("Papka qöşiş (papkani şu yerga tortsa ham bölaveradi)", "Add a folder (you can also drop one here)", "Добавить папку (можно перетащить сюда)"))
                 }
                 .onDrop(of: [UTType.fileURL], isTargeted: nil) { p in SidebarFolders.shared.drop(p) }
@@ -120,7 +120,7 @@ struct SidebarView: View {
                         .onDrop(of: [UTType.fileURL], isTargeted: nil) { p in st.dropProviders(p, to: f.url); return true }
                 }
                 ForEach(mine.list, id: \.self) { u in
-                    SideRow(icon: "folder", title: DisplayNames.name(u.path), selected: here(u)) { st.pane.go(.folder(u)) }
+                    SideRow(icon: "folder", title: u.lastPathComponent, selected: here(u)) { st.pane.go(.folder(u)) }
                         .onDrop(of: [UTType.fileURL], isTargeted: nil) { p in st.dropProviders(p, to: u); return true }
                         .contextMenu {
                             Button(T("Yan paneldan öçiriş", "Remove from Sidebar", "Убрать из боковой панели")) { SidebarFolders.shared.remove(u) }

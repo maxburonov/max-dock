@@ -184,11 +184,17 @@ extension FinderState {
         }
         let kinds = files.map(kind)
         guard let first = kinds.first, let k = first, kinds.allSatisfy({ $0 == k }) else { return nil }
-        let formats: [ConvFormat] = k == 1 ? [.png, .jpg3000, .webp] : [.mp3, .wav24, .flac, .m4a, .mp4]
+        let formats: [ConvFormat] = k == 1 ? [.jpg, .png, .webp, .jpg3000] : [.mp3, .wav24, .flac, .m4a, .mp4]
         let urls = files.map(\.url)
         let last = ConverterModel.shared.format
         func run(_ f: ConvFormat) {
             let cm = ConverterModel.shared
+            if cm.running {
+                // Boshqa ögiriş ketayotgan bölsa — fayllarni navbatga qöyib, oynani körsatamiz
+                ConverterWindow.show(files: urls)
+                Toast.show(T("Ögirgiç band", "Converter is busy", "Конвертер занят"), T("Fayllar navbatga qöşildi", "Files were queued", "Файлы добавлены в очередь"), icon: "arrow.triangle.2.circlepath", color: Theme.orange)
+                return
+            }
             cm.pending = []
             cm.add(urls)
             cm.format = f
@@ -198,7 +204,7 @@ extension FinderState {
         let item = NSMenuItem(title: T("Ögiriş", "Convert", "Конвертировать"), action: nil, keyEquivalent: "")
         item.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil)
         let sub = NSMenu()
-        if formats.contains(last) {
+        if formats.contains(last), last != .jpg3000 {
             let top = BlockItem(T("\(last.title) ga ögiriş", "Convert to \(last.title)", "В \(last.title)")) { run(last) }
             sub.addItem(top)
             sub.addItem(.separator())

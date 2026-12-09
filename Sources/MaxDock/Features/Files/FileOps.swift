@@ -341,7 +341,11 @@ private final class Worker {
         return s
     }
 
-    private func waitIfPaused() { while ctl.paused && !ctl.cancelled { Thread.sleep(forTimeInterval: 0.2) } }
+    private func waitIfPaused() {
+        var waited = false
+        while ctl.paused && !ctl.cancelled { waited = true; Thread.sleep(forTimeInterval: 0.2) }
+        if waited { speedT = Date(); speedB = copied; speed = 0 }
+    }
 
     static func duration(_ sec: Double) -> String {
         let s = Int(sec.rounded())

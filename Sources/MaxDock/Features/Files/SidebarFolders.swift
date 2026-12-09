@@ -15,13 +15,23 @@ final class SidebarFolders: ObservableObject {
 
     private func save() { UserDefaults.standard.set(list.map(\.path), forKey: key) }
 
-    func contains(_ u: URL) -> Bool { list.contains { $0.standardizedFileURL == u.standardizedFileURL } }
+    func contains(_ u: URL) -> Bool { list.contains { $0.standardizedFileURL.path == u.standardizedFileURL.path } }
+
+    /// Yan panelda allaqachon turadigan standart papkalar
+    private var builtIn: Set<String> {
+        let fm = FileManager.default
+        var s: Set<String> = [NSHomeDirectory(), "/Applications"]
+        for d in [FileManager.SearchPathDirectory.desktopDirectory, .documentDirectory, .downloadsDirectory, .musicDirectory, .moviesDirectory, .picturesDirectory] {
+            if let u = fm.urls(for: d, in: .userDomainMask).first { s.insert(u.standardizedFileURL.path) }
+        }
+        return s
+    }
 
     @discardableResult
     func add(_ u: URL) -> Bool {
         let u = u.standardizedFileURL
         var d: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: u.path, isDirectory: &d), d.boolValue, !contains(u) else { return false }
+        guard FileManager.default.fileExists(atPath: u.path, isDirectory: &d), d.boolValue, !contains(u), !builtIn.contains(u.path) else { return false }
         list.append(u)
         save()
         return true
@@ -53,10 +63,10 @@ final class SidebarFolders: ObservableObject {
     /// Papkani yan panelga tortib tashlash
     func drop(_ providers: [NSItemProvider]) -> Bool {
         var any = false
-        for p in providers where p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+        for p in providers where p.canLoadObject(ofClass: URL.self) {
             any = true
-            p.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
-                guard let data = item as? Data, let u = URL(dataRepresentation: data, relativeTo: nil) else { return }
+            _ = p.loadObject(ofClass: URL.self) { u, _ in
+                guard let u else { return }
                 Task { @MainActor in SidebarFolders.shared.add(u) }
             }
         }

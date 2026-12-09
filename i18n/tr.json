@@ -649,5 +649,7 @@
  "Convert to {0}": "{0} biçimine dönüştür",
  "{0} sec": "{0} sn",
  "{0} h {1} min": "{0} sa {1} dk",
- "~{0} left": "~{0} kaldı"
+ "~{0} left": "~{0} kaldı",
+ "Converter is busy": "Dönüştürücü meşgul",
+ "Files were queued": "Dosyalar sıraya eklendi"
 }
