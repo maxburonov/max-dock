@@ -400,7 +400,7 @@ struct StatusBar: View {
     var body: some View {
         let pane = tab.active
         let sel = pane.selectedItems
-        let busy = ops.jobs.contains { $0.state == .running || $0.state == .waiting }
+        let busy = ops.activeCount > 0
         HStack(spacing: 14) {
             Text(summary(pane, sel)).font(.system(size: 11)).foregroundColor(.secondary)
             Spacer()

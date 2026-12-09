@@ -29,10 +29,26 @@ final class Volumes: ObservableObject {
         }
     }
 
+    private var refreshing = false, again = false
+
+    /// Disklarni asosiy oqimdan tashqarida o'qiydi (sekin/uyquda disk oynani qotirmasin)
     func refresh() {
+        if refreshing { again = true; return }
+        refreshing = true
+        DispatchQueue.global(qos: .utility).async {
+            let out = Volumes.scan()
+            DispatchQueue.main.async {
+                self.list = out
+                self.refreshing = false
+                if self.again { self.again = false; self.refresh() }
+            }
+        }
+    }
+
+    nonisolated private static func scan() -> [VolumeInfo] {
         let keys: [URLResourceKey] = [.volumeNameKey, .volumeLocalizedNameKey, .volumeIsRootFileSystemKey, .volumeIsEjectableKey,
                                       .volumeIsRemovableKey, .volumeIsBrowsableKey, .volumeTotalCapacityKey,
-                                      .volumeAvailableCapacityKey, .volumeAvailableCapacityForImportantUsageKey, .volumeIsInternalKey]
+                                      .volumeAvailableCapacityKey, .volumeIsInternalKey]
         let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
         var out: [VolumeInfo] = []
         for u in urls {
@@ -41,13 +57,15 @@ final class Volumes: ObservableObject {
             let root = v.volumeIsRootFileSystem ?? (u.path == "/")
             let ejectable = (v.volumeIsEjectable ?? false) || (v.volumeIsRemovable ?? false) || (!root && !(v.volumeIsInternal ?? true))
             let fs = FSInfo.type(u)
-            let free = Int64(v.volumeAvailableCapacityForImportantUsage ?? Int64(v.volumeAvailableCapacity ?? 0))
+            var free = Int64(v.volumeAvailableCapacity ?? 0)
+            // "Muhim foydalanish" hajmi sekin — faqat tizim diski uchun
+            if root, let imp = try? u.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage { free = imp }
             out.append(VolumeInfo(url: u, name: v.volumeLocalizedName ?? v.volumeName ?? u.lastPathComponent, isRoot: root,
                                   isEjectable: ejectable || fs == "smbfs", fsType: fs,
                                   total: Int64(v.volumeTotalCapacity ?? 0), free: free))
         }
         out.sort { a, b in a.isRoot != b.isRoot ? a.isRoot : a.name.localizedStandardCompare(b.name) == .orderedAscending }
-        list = out
+        return out
     }
 
     /// Joylashuv qaysi diskda
