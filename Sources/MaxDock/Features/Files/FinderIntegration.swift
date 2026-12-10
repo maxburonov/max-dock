@@ -52,8 +52,8 @@ enum FinderIntegration {
         p.standardOutput = Pipe()
         p.standardError = Pipe()
         do { try p.run() } catch { return false }
-        inp.fileHandleForWriting.write(data)
-        inp.fileHandleForWriting.closeFile()
+        try? inp.fileHandleForWriting.write(contentsOf: data)
+        try? inp.fileHandleForWriting.close()
         p.waitUntilExit()
         guard p.terminationStatus == 0 else { return false }
         FSShell.run("/usr/bin/killall", ["Dock"])
