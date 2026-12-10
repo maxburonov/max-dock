@@ -651,5 +651,7 @@
  "{0} h {1} min": "{0} сағ {1} мин",
  "~{0} left": "~{0} қалды",
  "Converter is busy": "Түрлендіргіш бос емес",
- "Files were queued": "Файлдар кезекке қосылды"
+ "Files were queued": "Файлдар кезекке қосылды",
+ "Show in Dock while Max Finder is open": "Max Finder ашық кезде Dock-та көрсету",
+ "The icon disappears when the window closes. Off: Max Dock stays in the menu bar only": "Терезе жабылғанда белгі жоғалады. Өшірулі: Max Dock тек мәзір жолында тұрады"
 }

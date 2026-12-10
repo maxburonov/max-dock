@@ -208,12 +208,17 @@ enum Convert {
             let errBuf = LockedData()
             out.fileHandleForReading.readabilityHandler = { h in
                 let d = h.availableData
-                guard !d.isEmpty, duration > 0, let s = String(data: d, encoding: .utf8) else { return }
+                if d.isEmpty { h.readabilityHandler = nil; return }
+                guard duration > 0, let s = String(data: d, encoding: .utf8) else { return }
                 for line in s.split(separator: "\n") where line.hasPrefix("out_time_us=") || line.hasPrefix("out_time_ms=") {
                     if let us = Double(line.split(separator: "=").last ?? "") { progress(us / 1_000_000 / duration) }
                 }
             }
-            err.fileHandleForReading.readabilityHandler = { h in errBuf.append(h.availableData) }
+            err.fileHandleForReading.readabilityHandler = { h in
+                let d = h.availableData
+                if d.isEmpty { h.readabilityHandler = nil; return }
+                errBuf.append(d)
+            }
             p.terminationHandler = { proc in
                 out.fileHandleForReading.readabilityHandler = nil
                 err.fileHandleForReading.readabilityHandler = nil

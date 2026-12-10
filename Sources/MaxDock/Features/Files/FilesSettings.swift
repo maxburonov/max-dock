@@ -3,6 +3,7 @@ import AppKit
 
 @MainActor
 final class FilesPrefsModel: ObservableObject {
+    @Published var dockWhileOpen = FilesPrefs.dockWhileOpen { didSet { FilesPrefs.dockWhileOpen = dockWhileOpen; if !dockWhileOpen { NSApp.setActivationPolicy(.accessory) } } }
     @Published var winKeys = FilesPrefs.winKeys { didSet { FilesPrefs.winKeys = winKeys } }
     @Published var folderSizes = FilesPrefs.folderSizes { didSet { FilesPrefs.folderSizes = folderSizes } }
     @Published var cleanDrives = FilesPrefs.cleanDrives { didSet { FilesPrefs.cleanDrives = cleanDrives } }
@@ -82,6 +83,14 @@ struct FilesSettings: View {
                 SettingRow(title: T("Fleşkani çiqarişdan oldin tozalaş", "Clean flash drives before eject", "Чистить флешку перед извлечением"),
                            sub: T("Windows fleşkalaridagi ._ va .DS_Store fayllari öçiriladi", "Removes ._ and .DS_Store files from Windows drives", "Удаляет ._ и .DS_Store на флешках Windows"), last: true) {
                     Toggle("", isOn: $m.cleanDrives).toggleStyle(.switch).labelsHidden().tint(Theme.toggle)
+                }
+            }
+            SettingsGroup {
+                SettingRow(title: T("Max Finder oçiq paytida Dockʼda körsatiş", "Show in Dock while Max Finder is open", "Показывать в Dock, пока открыт Max Finder"),
+                           sub: T("Oyna yopilganda belgi yöqoladi. Öçirilsa — Max Dock faqat menyu satrida turadi",
+                                  "The icon disappears when the window closes. Off: Max Dock stays in the menu bar only",
+                                  "Значок исчезает при закрытии окна. Выкл. — Max Dock только в строке меню"), last: true) {
+                    Toggle("", isOn: $m.dockWhileOpen).toggleStyle(.switch).labelsHidden().tint(Theme.toggle)
                 }
             }
             SettingsGroup {

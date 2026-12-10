@@ -651,5 +651,7 @@
  "{0} h {1} min": "{0} घं {1} मि",
  "~{0} left": "~{0} शेष",
  "Converter is busy": "कन्वर्टर व्यस्त है",
- "Files were queued": "फ़ाइलें कतार में जोड़ी गईं"
+ "Files were queued": "फ़ाइलें कतार में जोड़ी गईं",
+ "Show in Dock while Max Finder is open": "Max Finder खुला होने पर Dock में दिखाएँ",
+ "The icon disappears when the window closes. Off: Max Dock stays in the menu bar only": "विंडो बंद होने पर आइकन गायब हो जाता है। बंद करने पर Max Dock केवल मेनू बार में रहता है"
 }

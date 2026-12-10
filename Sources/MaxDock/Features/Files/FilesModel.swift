@@ -48,6 +48,8 @@ enum FilesPrefs {
     static var folderSizes: Bool { get { d.object(forKey: "files.sizes") as? Bool ?? true } set { d.set(newValue, forKey: "files.sizes") } }
     static var winKeys: Bool { get { d.bool(forKey: "files.winKeys") } set { d.set(newValue, forKey: "files.winKeys") } }
     static var cleanDrives: Bool { get { d.object(forKey: "files.cleanDrives") as? Bool ?? true } set { d.set(newValue, forKey: "files.cleanDrives") } }
+    /// Max Finder oynasi ochiq paytida Dock'da belgi chiqsinmi (yopilganda doim yo'qoladi)
+    static var dockWhileOpen: Bool { get { d.object(forKey: "files.dockWhileOpen") as? Bool ?? true } set { d.set(newValue, forKey: "files.dockWhileOpen") } }
     static var dual: Bool { get { d.object(forKey: "files.dual") as? Bool ?? true } set { d.set(newValue, forKey: "files.dual") } }
     static var preview: Bool { get { d.object(forKey: "files.preview") as? Bool ?? true } set { d.set(newValue, forKey: "files.preview") } }
 }
@@ -234,6 +236,8 @@ final class PaneModel: ObservableObject, Identifiable {
     @Published private(set) var location: Location
     @Published private(set) var items: [FileItem] = [] { didSet { shownCache = nil } }
     @Published var selection: Set<URL> = []
+    /// Yangi yaratilgan element — ro'yxatda paydo bo'lishi bilan nomi yoziladi
+    var renameRequest: URL?
     @Published var sortKey: SortKey = .name { didSet { shownCache = nil } }
     @Published var ascending = true { didSet { shownCache = nil } }
     @Published private(set) var loading = false
@@ -334,7 +338,8 @@ final class PaneModel: ObservableObject, Identifiable {
                 if self.error != err { self.error = err }
                 if self.loading { self.loading = false }
                 let alive = Set(out.map(\.url))
-                self.selection = self.selection.filter { alive.contains($0) }
+                let keep = self.selection.filter { alive.contains($0) }
+                if keep != self.selection { self.selection = keep }
                 FolderSizes.shared.request(out.filter { $0.isDir && $0.archivePath == nil }.map(\.url), owner: self.id)
             }
         }
@@ -359,12 +364,19 @@ final class PaneModel: ObservableObject, Identifiable {
                 src.setEventHandler { [weak self] in
                     guard !pending else { return }
                     pending = true
+                    let gone = src.data.contains(.delete) || src.data.contains(.rename)
                     // Nusxalash paytida papka tez-tez o'zgaradi — kamroq yangilaymiz
                     let delay = FileOps.shared.activeCount > 0 ? 1.5 : 0.25
                     DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                         pending = false
                         guard let self else { return }
                         FolderSizes.shared.invalidate(u)
+                        if gone, self.watchGen == g {
+                            // papka o'chirildi/nomi o'zgardi — eski inode'ga bog'lanib qolmaymiz
+                            self.watcher?.cancel(); self.watcher = nil; self.watchedPath = nil
+                            if FileManager.default.fileExists(atPath: u.path) { self.watch() }
+                            else if case .folder(let cur) = self.location, cur == u { self.goUp() }
+                        }
                         self.reload(silent: true)
                     }
                 }

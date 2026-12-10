@@ -146,7 +146,9 @@ final class FileOps: ObservableObject {
 
     /// Yuqori darajadagi to'qnashuvlarni so'rab, keyin navbatga qo'yadi
     func transfer(_ srcs: [URL], to dest: URL, move: Bool, window: NSWindow?) {
-        var list = srcs.filter { $0.standardizedFileURL != dest.standardizedFileURL && !dest.path.hasPrefix($0.path + "/") }
+        func canon(_ u: URL) -> String { u.resolvingSymlinksInPath().standardizedFileURL.path.lowercased() }
+        let destC = canon(dest)
+        var list = srcs.filter { let s = canon($0); return s != destC && !destC.hasPrefix(s + "/") }
         if move { list = list.filter { $0.deletingLastPathComponent().standardizedFileURL != dest.standardizedFileURL } }
         guard !list.isEmpty else { return }
         let srcs = list
@@ -450,6 +452,7 @@ private final class Worker {
         for k in kids {
             guard !ctl.cancelled else { return }
             let kt = t.appendingPathComponent(name(k.lastPathComponent))
+            if k.resolvingSymlinksInPath().path.lowercased() == t.resolvingSymlinksInPath().path.lowercased() { continue }
             var d: ObjCBool = false
             if !fresh, fm.fileExists(atPath: kt.path, isDirectory: &d), d.boolValue,
                (try? k.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {

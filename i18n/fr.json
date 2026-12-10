@@ -651,5 +651,7 @@
  "{0} h {1} min": "{0} h {1} min",
  "~{0} left": "~{0} restantes",
  "Converter is busy": "Le convertisseur est occupé",
- "Files were queued": "Fichiers mis en file d’attente"
+ "Files were queued": "Fichiers mis en file d’attente",
+ "Show in Dock while Max Finder is open": "Afficher dans le Dock tant que Max Finder est ouvert",
+ "The icon disappears when the window closes. Off: Max Dock stays in the menu bar only": "L’icône disparaît à la fermeture de la fenêtre. Désactivé : Max Dock reste uniquement dans la barre des menus"
 }

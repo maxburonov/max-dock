@@ -267,9 +267,10 @@ final class FinderState: ObservableObject {
             if (try? FileManager.default.moveItem(at: s, to: t)) != nil { u.moved.append((s, t)) }
         }
         FileOps.shared.record(T("Papka yaratildi", "Created a folder", "Создана папка"), u)
+        pane.renameRequest = url
         pane.reload()
         pane.selection = [url]
-        afterCreate()
+        afterCreate(url)
     }
 
     func newFile(_ kind: NewFileKind) {
@@ -301,13 +302,20 @@ final class FinderState: ObservableObject {
             guard (try? fm.copyItem(at: src, to: target)) != nil else { NSSound.beep(); return }
         }
         FileOps.shared.created([target], title: T("Fayl yaratildi", "Created a file", "Создан файл"))
+        pane.renameRequest = target
         pane.reload()
         pane.selection = [target]
-        afterCreate()
+        afterCreate(target)
     }
 
-    private func afterCreate() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in self?.renameSelected() }
+    /// Yangi element ro'yxatda paydo bo'lishi bilan nom yozish holati ochiladi (jadval o'zi qiladi).
+    /// Agar 1,5 soniyada ochilmasa — zaxira yo'l.
+    private func afterCreate(_ url: URL) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self, self.pane.renameRequest == url else { return }
+            self.pane.renameRequest = nil
+            self.renameSelected()
+        }
     }
 
     static var userTemplates: [URL] {
@@ -530,6 +538,14 @@ final class FinderState: ObservableObject {
             }
         }
         if ctrl && !cmd && code == 48 { nextTab(shift ? -1 : 1); return true }   // ⌃Tab
+        // Fokus bo'sh matn maydonida (filtr va h.k.) qolib ketgan bo'lsa ham Backspace yuqoriga chiqarsin
+        if editing, code == 51, !cmd, !opt, !ctrl, FilesPrefs.winKeys,
+           let t = w.firstResponder as? NSTextView, t.string.isEmpty, pathEditing == nil,
+           TableRegistry.coordinator(for: pane)?.isRenaming != true {
+            pane.goUp()
+            TableRegistry.focus(pane)
+            return true
+        }
         if editing { return false }
 
         if cmd && !opt && !ctrl {
@@ -552,6 +568,7 @@ final class FinderState: ObservableObject {
             default: return false
             }
         }
+        if cmd && ctrl && !opt && code == 45 { newFolder(withSelection: true); return true }   // ⌃⌘N (Finder kabi)
         if cmd && opt && !ctrl && code == 9 { paste(forceMove: true); return true }   // ⌥⌘V
         if cmd || ctrl || opt { return false }
 
@@ -586,6 +603,7 @@ final class FinderState: ObservableObject {
         case 125: paletteModel.move(1); return true
         case 126: paletteModel.move(-1); return true
         case 36, 76:
+            if paletteModel.flushIfPending() { return true }
             if cmd { paletteModel.openSelected(self) } else { paletteModel.revealSelected(self) }
             return true
         default: return false
@@ -620,7 +638,7 @@ final class QLCenter: NSObject, QLPreviewPanelDataSource, QLPreviewPanelDelegate
     }
 
     func numberOfPreviewItems(in panel: QLPreviewPanel!) -> Int { urls.count }
-    func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> QLPreviewItem! { urls[index] as NSURL }
+    func previewPanel(_ panel: QLPreviewPanel!, previewItemAt index: Int) -> QLPreviewItem! { index >= 0 && index < urls.count ? urls[index] as NSURL : NSURL() }
 
     func previewPanel(_ panel: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
         guard event.type == .keyDown else { return false }

@@ -224,6 +224,10 @@ final class DisplaysModel: NSObject, ObservableObject, NSPopoverDelegate {
         let mask = CGEventMask(1 << 14)   // NSSystemDefined
         guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
                                         eventsOfInterest: mask, callback: { _, type, event, _ in
+            if type.rawValue == 0xFFFFFFFE || type.rawValue == 0xFFFFFFFF {
+                Task { @MainActor in DisplaysModel.shared.reenableTap() }
+                return Unmanaged.passUnretained(event)
+            }
             if type.rawValue == 14, let e = NSEvent(cgEvent: event), e.subtype.rawValue == 8 {
                 let code = (e.data1 & 0xFFFF0000) >> 16
                 let down = ((e.data1 & 0xFF00) >> 8) == 0xA
@@ -240,9 +244,14 @@ final class DisplaysModel: NSObject, ObservableObject, NSPopoverDelegate {
         CGEvent.tapEnable(tap: t, enable: true)
     }
 
+    /// Tizim tapni o'chirib qo'ysa (timeout) — qayta yoqamiz
+    func reenableTap() {
+        if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
+    }
+
     private func removeTap() {
         if let s = tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), s, .commonModes) }
-        if let t = tap { CGEvent.tapEnable(tap: t, enable: false) }
+        if let t = tap { CGEvent.tapEnable(tap: t, enable: false); CFMachPortInvalidate(t) }
         tap = nil; tapSource = nil
     }
 }

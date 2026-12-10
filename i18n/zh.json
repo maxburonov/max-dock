@@ -651,5 +651,7 @@
  "{0} h {1} min": "{0} 小时 {1} 分钟",
  "~{0} left": "剩余约 {0}",
  "Converter is busy": "转换器正忙",
- "Files were queued": "文件已加入队列"
+ "Files were queued": "文件已加入队列",
+ "Show in Dock while Max Finder is open": "Max Finder 打开时在 Dock 中显示",
+ "The icon disappears when the window closes. Off: Max Dock stays in the menu bar only": "关闭窗口后图标消失。关闭此项：Max Dock 仅显示在菜单栏"
 }

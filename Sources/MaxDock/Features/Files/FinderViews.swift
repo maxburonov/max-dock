@@ -78,6 +78,16 @@ struct SidebarView: View {
     @ObservedObject var st: FinderState
     @ObservedObject var vols: Volumes
     @ObservedObject var mine = SidebarFolders.shared
+    @State private var dragOver = false
+
+    /// Mavjudlik bir marta tekshiriladi (body har safar diskka tegmasin)
+    private static var existsCache: [String: Bool] = [:]
+    private static func exists(_ u: URL) -> Bool {
+        if let v = existsCache[u.path] { return v }
+        let v = FileManager.default.fileExists(atPath: u.path)
+        existsCache[u.path] = v
+        return v
+    }
 
     private struct Fav: Identifiable { let id = UUID(); let title: String; let icon: String; let url: URL }
 
@@ -95,7 +105,7 @@ struct SidebarView: View {
             (T("Kinolar", "Movies", "Фильмы"), "film", dir(.moviesDirectory)),
             (T("Rasmlar", "Pictures", "Изображения"), "photo", dir(.picturesDirectory)),
         ]
-        for m in more { if let u = m.2, fm.fileExists(atPath: u.path) { out.append(Fav(title: m.0, icon: m.1, url: u)) } }
+        for m in more { if let u = m.2, SidebarView.exists(u) { out.append(Fav(title: m.0, icon: m.1, url: u)) } }
         return out
     }
 
@@ -126,6 +136,17 @@ struct SidebarView: View {
                             Button(T("Yan paneldan öçiriş", "Remove from Sidebar", "Убрать из боковой панели")) { SidebarFolders.shared.remove(u) }
                         }
                 }
+                if dragOver {
+                    HStack(spacing: 6) {
+                        Image(systemName: "plus.circle.fill")
+                        Text(T("Yan panelga qöşiş", "Add to Sidebar", "Добавить в боковую панель"))
+                    }
+                    .font(.system(size: 12, weight: .semibold)).foregroundColor(.accentColor)
+                    .frame(maxWidth: .infinity, minHeight: 30)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(Color.accentColor.opacity(0.14)))
+                    .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.accentColor.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                    .padding(.vertical, 3)
+                }
                 header(T("Disklar", "Locations", "Устройства"))
                 ForEach(vols.list) { v in
                     VolumeRow(v: v, selected: here(v.url)) { st.pane.go(.folder(v.url)) } eject: { vols.eject(v) }
@@ -142,6 +163,8 @@ struct SidebarView: View {
             }
             .padding(.horizontal, 8)
             .padding(.top, 46)
+            // Papkani qatorlar orasiga yoki bo'sh joyga tashlasa — yan panelga qo'shiladi
+            .onDrop(of: [UTType.fileURL], isTargeted: $dragOver) { p in SidebarFolders.shared.drop(p) }
             .padding(.bottom, 12)
         }
         .background(Color(nsColor: .windowBackgroundColor))
