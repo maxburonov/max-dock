@@ -242,8 +242,10 @@ final class AutoUpdater: ObservableObject {
                 if let self, self.autoCheck {
                     await self.check(silent: true)
                     // Siz ilovada ishlayotganda (oyna ochiq) o'zi yopilib qolmasin
-                    if self.autoInstall, self.isAvailable, Installer.canSelfUpdate(), !ConverterModel.shared.running,
+                    let tried = UserDefaults.standard.object(forKey: "update.lastAuto") as? Date
+                    if self.autoInstall, self.isAvailable, tried.map({ Date().timeIntervalSince($0) > 86_400 }) ?? true, Installer.canSelfUpdate(), !ConverterModel.shared.running,
                        !SettingsWindow.isVisible {
+                        UserDefaults.standard.set(Date(), forKey: "update.lastAuto")
                         await self.install()
                     }
                 }
@@ -279,6 +281,7 @@ final class AutoUpdater: ObservableObject {
 
     func install() async {
         guard let r = release else { return }
+        switch state { case .installing, .downloading: return; default: break }
         guard Installer.canSelfUpdate() else {
             state = .failed(T("Max Dockʼni Applications papkasiga köçirib, öşa yerdan oçing",
                               "Move Max Dock to the Applications folder and open it from there",
