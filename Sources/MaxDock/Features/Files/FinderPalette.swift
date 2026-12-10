@@ -195,6 +195,16 @@ final class PaletteModel: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var work: DispatchWorkItem?
     private var gen = 0
+    /// Yozish tugamagan — hali qidiruv boshlanmagan
+    private(set) var runPending = false
+
+    /// Enter bosilganda matn bo'yicha qidiruv hali ishga tushmagan bo'lsa — hoziroq ishga tushiradi
+    func flushIfPending() -> Bool {
+        guard runPending else { return false }
+        work?.cancel()
+        run()
+        return true
+    }
 
     var entries: [PaletteEntry] { jumps.map { PaletteEntry(url: $0, isJump: true) } + results.map { PaletteEntry(url: $0, isJump: false) } }
     var current: PaletteEntry? { let e = entries; return selected >= 0 && selected < e.count ? e[selected] : nil }
@@ -217,12 +227,16 @@ final class PaletteModel: ObservableObject {
 
     private func schedule() {
         work?.cancel()
+        runPending = true
+        if !text.trimmingCharacters(in: .whitespaces).isEmpty { searching = true }
         let w = DispatchWorkItem { [weak self] in Task { @MainActor in self?.run() } }
         work = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: w)
+        // Yozib bo'lgach butun matn bo'yicha qidiriladi (har harfda emas)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32, execute: w)
     }
 
     private func run() {
+        runPending = false
         gen += 1
         let g = gen
         let t = text.trimmingCharacters(in: .whitespaces)
@@ -263,7 +277,11 @@ final class PaletteModel: ObservableObject {
         for n in [NSNotification.Name.NSMetadataQueryDidFinishGathering, NSNotification.Name.NSMetadataQueryDidUpdate] {
             observers.append(nc.addObserver(forName: n, object: q, queue: .main) { [weak self] note in
                 let fin = note.name == .NSMetadataQueryDidFinishGathering
-                Task { @MainActor in self?.collect(finished: fin) }
+                // Eski (to'xtatilgan) so'rovning kechikkan natijasi yangisini bosmasin
+                Task { @MainActor in
+                    guard let self, self.query === q else { return }
+                    self.collect(finished: fin)
+                }
             })
         }
         query = q

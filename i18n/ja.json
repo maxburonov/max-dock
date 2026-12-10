@@ -651,5 +651,7 @@
  "{0} h {1} min": "{0}時間{1}分",
  "~{0} left": "残り約{0}",
  "Converter is busy": "コンバーターは使用中です",
- "Files were queued": "ファイルをキューに追加しました"
+ "Files were queued": "ファイルをキューに追加しました",
+ "Show in Dock while Max Finder is open": "Max Finder を開いている間 Dock に表示",
+ "The icon disappears when the window closes. Off: Max Dock stays in the menu bar only": "ウインドウを閉じるとアイコンは消えます。オフ：Max Dock はメニューバーのみに表示"
 }

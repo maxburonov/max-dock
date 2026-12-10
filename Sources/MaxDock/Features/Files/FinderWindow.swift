@@ -44,7 +44,7 @@ enum FinderWindow {
             st.window = w
             installMonitor()
         }
-        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        if FilesPrefs.dockWhileOpen, NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         if let p = path {
             var isD: ObjCBool = false
             if FileManager.default.fileExists(atPath: p.path, isDirectory: &isD) {

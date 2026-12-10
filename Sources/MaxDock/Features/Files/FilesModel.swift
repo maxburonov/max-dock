@@ -48,6 +48,8 @@ enum FilesPrefs {
     static var folderSizes: Bool { get { d.object(forKey: "files.sizes") as? Bool ?? true } set { d.set(newValue, forKey: "files.sizes") } }
     static var winKeys: Bool { get { d.bool(forKey: "files.winKeys") } set { d.set(newValue, forKey: "files.winKeys") } }
     static var cleanDrives: Bool { get { d.object(forKey: "files.cleanDrives") as? Bool ?? true } set { d.set(newValue, forKey: "files.cleanDrives") } }
+    /// Max Finder oynasi ochiq paytida Dock'da belgi chiqsinmi (yopilganda doim yo'qoladi)
+    static var dockWhileOpen: Bool { get { d.object(forKey: "files.dockWhileOpen") as? Bool ?? true } set { d.set(newValue, forKey: "files.dockWhileOpen") } }
     static var dual: Bool { get { d.object(forKey: "files.dual") as? Bool ?? true } set { d.set(newValue, forKey: "files.dual") } }
     static var preview: Bool { get { d.object(forKey: "files.preview") as? Bool ?? true } set { d.set(newValue, forKey: "files.preview") } }
 }
@@ -234,6 +236,8 @@ final class PaneModel: ObservableObject, Identifiable {
     @Published private(set) var location: Location
     @Published private(set) var items: [FileItem] = [] { didSet { shownCache = nil } }
     @Published var selection: Set<URL> = []
+    /// Yangi yaratilgan element — ro'yxatda paydo bo'lishi bilan nomi yoziladi
+    var renameRequest: URL?
     @Published var sortKey: SortKey = .name { didSet { shownCache = nil } }
     @Published var ascending = true { didSet { shownCache = nil } }
     @Published private(set) var loading = false

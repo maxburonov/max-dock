@@ -159,6 +159,9 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
     weak var table: FTableView?
     private var sizeVersion = -1
     private var editingURL: URL?
+    var isRenaming: Bool { editingURL != nil }
+    /// Yangi yaratilgan element: nom yozish holati tasodifan uzilsa, qayta ochiladi
+    private var fresh: (url: URL, at: Date, retries: Int)?
     private var cancelled = false
 
     // MARK: Ma'lumot
@@ -249,6 +252,11 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
             tv.selectRowIndexes(idx, byExtendingSelection: false)
             if let f = idx.first { tv.scrollRowToVisible(f) }
         }
+        if let u = pane.renameRequest, rows.contains(where: { $0.url == u }) {
+            pane.renameRequest = nil
+            fresh = (u, Date(), 0)
+            DispatchQueue.main.async { [weak self] in self?.beginRename(u) }
+        }
     }
 
     func tableViewSelectionDidChange(_ n: Notification) {
@@ -297,6 +305,15 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
 
     func controlTextDidEndEditing(_ obj: Notification) {
         guard let tf = obj.object as? NSTextField, let url = editingURL else { return }
+        // Yangi papka nomi Enter/Tab bilan emas, tasodifiy fokus yo'qolishi bilan uzilsa — qayta ochamiz
+        let movement = (obj.userInfo?["NSTextMovement"] as? Int) ?? 0
+        if movement == 0, !cancelled, let f = fresh, f.url == url, f.retries < 3, Date().timeIntervalSince(f.at) < 2 {
+            fresh = (f.url, f.at, f.retries + 1)
+            editingURL = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in self?.beginRename(url) }
+            return
+        }
+        fresh = nil
         editingURL = nil
         tf.isEditable = false
         let new = tf.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
