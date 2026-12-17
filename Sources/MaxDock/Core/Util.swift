@@ -64,17 +64,12 @@ enum Paths {
     }
 }
 
-/// Modul yoqilganmi — "on.<nom>" kaliti.
+/// Modullar — har biri sozlamalarda bitta toggle. O'chirilgan modul umuman yuklanmaydi.
 enum Module: String, CaseIterable, Identifiable {
-    case launcher, appKeys, clipboard, snippets, snap, altTab, dockPreview,
-         menuBar, monitor, shelf, calendar, displays,
-         ocr, translate, audio, awake, modes, converter, downloads, files, youtube
+    case clipboard, files, launcher, snap, altTab, dockPreview, audio, awake, converter, tidy, voice
     var id: String { rawValue }
 
-    /// Yangi bo'limlar — sozlamalarda «YANGI» belgisi bilan
-    static let fresh: Set<Module> = [.menuBar, .monitor, .shelf, .calendar, .displays, .files, .youtube]
-
-    var defaultOn: Bool { ![.downloads, .menuBar, .monitor, .calendar, .displays].contains(self) }
+    var defaultOn: Bool { true }
 
     var isOn: Bool {
         UserDefaults.standard.object(forKey: "on.\(rawValue)") as? Bool ?? defaultOn

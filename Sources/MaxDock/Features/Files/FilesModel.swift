@@ -49,7 +49,7 @@ enum FilesPrefs {
     static var winKeys: Bool { get { d.bool(forKey: "files.winKeys") } set { d.set(newValue, forKey: "files.winKeys") } }
     static var cleanDrives: Bool { get { d.object(forKey: "files.cleanDrives") as? Bool ?? true } set { d.set(newValue, forKey: "files.cleanDrives") } }
     /// Max Finder oynasi ochiq paytida Dock'da belgi chiqsinmi (yopilganda doim yo'qoladi)
-    static var dockWhileOpen: Bool { get { d.object(forKey: "files.dockWhileOpen") as? Bool ?? true } set { d.set(newValue, forKey: "files.dockWhileOpen") } }
+    static var dockWhileOpen: Bool { get { d.object(forKey: "files.dockWhileOpen") as? Bool ?? false } set { d.set(newValue, forKey: "files.dockWhileOpen") } }
     static var dual: Bool { get { d.object(forKey: "files.dual") as? Bool ?? true } set { d.set(newValue, forKey: "files.dual") } }
     static var preview: Bool { get { d.object(forKey: "files.preview") as? Bool ?? true } set { d.set(newValue, forKey: "files.preview") } }
 }

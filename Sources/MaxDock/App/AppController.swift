@@ -2,7 +2,6 @@ import SwiftUI
 import AppKit
 import ServiceManagement
 import ApplicationServices
-import Combine
 
 @main
 enum MaxDockMain {
@@ -10,19 +9,19 @@ enum MaxDockMain {
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate
+        // Faqat menyu paneli: Dock'da hech qachon ko'rinmaydi
         app.setActivationPolicy(.accessory)
         app.mainMenu = MaxDockMain.makeMenu()
         withExtendedLifetime(delegate) { app.run() }
     }
 
-    /// Ko'rinmas asosiy menyu: matn maydonlarida ⌘V/⌘C/⌘X/⌘A/⌘Z va ⌘Q ishlaydi
+    /// Ko'rinmas asosiy menyu: matn maydonlarida ⌘V/⌘C/⌘X/⌘A/⌘Z, ⌘W va ⌘Q ishlaydi
     @MainActor static func makeMenu() -> NSMenu {
         let main = NSMenu()
         let appItem = NSMenuItem(); main.addItem(appItem)
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: "Quit Max Dock", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
-        // ⌘W — faqat oldingi oynani yopadi (sozlamalar va h.k.), ilovani emas
         let fileItem = NSMenuItem(); main.addItem(fileItem)
         let file = NSMenu(title: "File")
         file.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
@@ -63,9 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        // maxdock://finder?path=… (Dock'dagi Max Finder belgisidan)
+        // maxdock://finder?path=… (Dock'dagi Max Finder yorlig'idan)
         if let link = urls.first(where: { $0.scheme == "maxdock" }) {
-            guard maxLicensed() else { ActivationWindow.show(); return }
             let p = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value
             FinderWindow.show(path: p.map { URL(fileURLWithPath: $0) })
             return
@@ -76,13 +74,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return v?.isDirectory == true && v?.isPackage != true
         }
         if let d = dirs.first {
-            if maxLicensed() && Module.files.isOn { NSApp.activate(ignoringOtherApps: true); FinderWindow.show(path: d) }
+            if Module.files.isOn { NSApp.activate(ignoringOtherApps: true); FinderWindow.show(path: d) }
             else { NSWorkspace.shared.open([d], withApplicationAt: URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"), configuration: NSWorkspace.OpenConfiguration()) }
             return
         }
-        // Max Finder tizim ko'rgichi bo'lsa, boshqa dasturlardagi «Finderʼda körsatiş» fayl bilan keladi
         if FinderIntegration.fileViewerIsOurs, let f = local.first {
-            if maxLicensed() && Module.files.isOn { NSApp.activate(ignoringOtherApps: true); FinderWindow.reveal(f) }
+            if Module.files.isOn { NSApp.activate(ignoringOtherApps: true); FinderWindow.reveal(f) }
             else { FinderIntegration.revealInSystemFinder(local) }
             return
         }
@@ -90,7 +87,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// Barcha modullarni yoqish/o'chirish va tugmalarni ro'yxatdan o'tkazish shu yerda
+// MARK: - Modullar boshqaruvi
+//
+// Har modul alohida: yoqish/o'chirish faqat o'sha modulga tegadi. Ruxsat o'zgarsa — faqat shunga bog'liq modullar.
+
 @MainActor
 final class AppController: NSObject, NSPopoverDelegate {
     static let shared = AppController()
@@ -101,136 +101,105 @@ final class AppController: NSObject, NSPopoverDelegate {
     private var popoverHost: NSHostingController<AnyView>?
     private var permTimer: Timer?
     private var lastAX = false
-    private var licenseSub: AnyCancellable?
-    private var wasLicensed = false
+    private var lastScreen = false
 
     func launch() {
-        Shield.denyDebugger()
         // Osilib qolgan ilova Max Dock'ni ham to'xtatib qo'ymasin
         AXUIElementSetMessagingTimeout(AX.systemWide, 0.3)
         setupStatusItem()
         AudioModel.shared.statusChanged = { [weak self] in self?.updateStatusIcon() }
         AwakeModel.shared.statusChanged = { [weak self] in self?.updateStatusIcon() }
-        AppKeysStore.shared.onChange = { AppKeysStore.shared.register() }
-        wasLicensed = LicenseModel.shared.isValid
         applyAll()
         updater.startBackground()
-        LicenseModel.shared.recheckIfNeeded()
-        licenseSub = LicenseModel.shared.$payload.dropFirst().receive(on: RunLoop.main).sink { _ in
-            Task { @MainActor in AppController.shared.licenseChanged() }
-        }
-        if !wasLicensed { ActivationWindow.show() }
 
-        // Ruxsat berilgach — kuzatuvchilarni qayta ishga tushiramiz
+        // Ruxsat berilgach — faqat tegishli modullar qayta ishga tushadi
         lastAX = Perms.accessibility
-        let t = Timer(timeInterval: 3, repeats: true) { _ in
-            Task { @MainActor in AppController.shared.checkPermissions() }
-        }
+        lastScreen = Perms.screen
+        let t = Timer(timeInterval: 3, repeats: true) { _ in Task { @MainActor in AppController.shared.checkPermissions() } }
+        t.tolerance = 1
         RunLoop.main.add(t, forMode: .common)
         permTimer = t
 
-        if wasLicensed && !UserDefaults.standard.bool(forKey: "onboarded") {
-            UserDefaults.standard.set(true, forKey: "onboarded")
+        if !UserDefaults.standard.bool(forKey: "onboarded.1.0") {
+            UserDefaults.standard.set(true, forKey: "onboarded.1.0")
             SettingsWindow.show(.general)
         }
     }
 
     private func checkPermissions() {
-        let ax = Perms.accessibility
+        let ax = Perms.accessibility, sc = Perms.screen
         if ax != lastAX {
             lastAX = ax
-            applyAll()
+            HotkeyCenter.shared.refresh()
+            for m in [Module.snap, .dockPreview, .altTab] { apply(m) }
         }
-    }
-
-    /// Litsenziya holati o'zgarganda (faollashtirildi / bekor qilindi / muddati tugadi)
-    func licenseChanged() {
-        let ok = LicenseModel.shared.isValid
-        guard ok != wasLicensed else { return }
-        wasLicensed = ok
-        if ok {
-            ActivationWindow.close()
-            applyAll()
-            Toast.show(T("Max Dock faollaştirildi", "Max Dock activated", "Max Dock активирован"), icon: "checkmark.seal.fill", color: Theme.toggle)
-            if !UserDefaults.standard.bool(forKey: "onboarded") {
-                UserDefaults.standard.set(true, forKey: "onboarded")
-                SettingsWindow.show(.general)
-            }
-        } else {
-            stopAll()
-            ActivationWindow.show()
-        }
-    }
-
-    private func stopAll() {
-        for hk in HK.allCases { HotkeyCenter.shared.unregister("hk.\(hk.rawValue)") }
-        HotkeyCenter.shared.unregisterAll(prefix: "app.")
-        ClipboardStore.shared.stop()
-        SnippetStore.shared.stop()
-        SnapController.shared.stopDrag()
-        DockPreviewController.shared.stop()
-        DownloadsSorter.shared.stop()
-        MenuBarHider.shared.stop()
-        SystemMonitor.shared.stop()
-        ShelfModel.shared.stop()
-        CalendarBar.shared.stop()
-        DisplaysModel.shared.stop()
-        updateStatusIcon()
+        if sc != lastScreen { lastScreen = sc }
     }
 
     func applyAll() {
-        guard maxLicensed() else { stopAll(); return }
         applyHotkeys()
-        // Bufer
-        Module.clipboard.isOn ? ClipboardStore.shared.start() : ClipboardStore.shared.stop()
-        // Shablonlar (Accessibility kerak)
-        Module.snippets.isOn && Perms.accessibility ? SnippetStore.shared.start() : SnippetStore.shared.stop()
-        // Oyna sudrab joylash
-        Module.snap.isOn && Perms.accessibility ? SnapController.shared.startDrag() : SnapController.shared.stopDrag()
-        // Dock ko'rinishlari
-        Module.dockPreview.isOn && Perms.accessibility ? DockPreviewController.shared.start() : DockPreviewController.shared.stop()
-        // Audio
-        if Module.audio.isOn || Module.modes.isOn { AudioModel.shared.start() }
-        // Yuklanmalar
-        Module.downloads.isOn ? DownloadsSorter.shared.start() : DownloadsSorter.shared.stop()
-        if Module.launcher.isOn { AppIndex.shared.refreshIfNeeded() }
-        // Yangi bo'limlar
-        Module.menuBar.isOn ? MenuBarHider.shared.start() : MenuBarHider.shared.stop()
-        Module.monitor.isOn ? SystemMonitor.shared.start() : SystemMonitor.shared.stop()
-        Module.shelf.isOn ? ShelfModel.shared.start() : ShelfModel.shared.stop()
-        Module.calendar.isOn ? CalendarBar.shared.start() : CalendarBar.shared.stop()
-        Module.displays.isOn ? DisplaysModel.shared.start() : DisplaysModel.shared.stop()
-        Module.youtube.isOn ? YouTubeWidgets.shared.start() : YouTubeWidgets.shared.stop()
+        for m in Module.allCases { apply(m) }
+        updateStatusIcon()
+    }
+
+    /// Bitta modulni holatiga qarab yoqadi/o'chiradi
+    func apply(_ m: Module) {
+        let on = m.isOn
+        switch m {
+        case .clipboard: on ? ClipboardStore.shared.start() : ClipboardStore.shared.stop()
+        case .files: break                                   // oyna talab bo'yicha ochiladi
+        case .launcher: if on { AppIndex.shared.refreshIfNeeded() }
+        case .snap: on && Perms.accessibility && SnapController.shared.dragEnabled ? SnapController.shared.startDrag() : SnapController.shared.stopDrag()
+        case .altTab: break
+        case .dockPreview: on && Perms.accessibility ? DockPreviewController.shared.start() : DockPreviewController.shared.stop()
+        case .audio, .awake: if Module.audio.isOn || Module.awake.isOn { AudioModel.shared.start() }
+        case .converter: break
+        case .tidy: on ? TidyModel.shared.start() : TidyModel.shared.stop()
+        case .voice: on ? VoiceEngine.shared.start() : VoiceEngine.shared.stop()
+        }
+        applyHotkeys(for: m)
         updateStatusIcon()
     }
 
     func applyHotkeys() {
-        let hc = HotkeyCenter.shared
         var failed: [String] = []
-        for hk in HK.allCases {
-            hc.unregister("hk.\(hk.rawValue)")
-            guard hk.module.isOn, let key = hk.key else { continue }
-            let ok = hc.register("hk.\(hk.rawValue)", key) { AppController.perform(hk) }
-            if !ok { failed.append("\(key.display) — \(hk.title)") }
-        }
-        AppKeysStore.shared.register()
-        if !failed.isEmpty && !HotkeyCenter.shared.suspended {
+        for hk in HK.allCases { if !registerHotkey(hk) { failed.append("\(hk.key?.display ?? "") — \(hk.title)") } }
+        if !failed.isEmpty && !HotkeyCenter.shared.suspended && !HotkeyCenter.shared.tapActive {
             Toast.show(T("Baʼzi tugmalar band", "Some shortcuts are taken", "Некоторые сочетания заняты"),
                        failed.prefix(3).joined(separator: "\n"), icon: "keyboard", color: Theme.amber, seconds: 4)
         }
     }
 
+    func applyHotkeys(for m: Module) {
+        for hk in HK.allCases where hk.module == m { registerHotkey(hk) }
+    }
+
+    /// true — ro'yxatdan o'tdi yoki kerak emas
+    @discardableResult
+    private func registerHotkey(_ hk: HK) -> Bool {
+        let hc = HotkeyCenter.shared
+        let name = "hk.\(hk.rawValue)"
+        hc.unregister(name)
+        guard hk.module.isOn, let key = hk.key else { return true }
+        switch hk {
+        case .voice:
+            return hc.register(name, key, up: { VoiceEngine.shared.keyUp() }) { VoiceEngine.shared.keyDown() }
+        default:
+            return hc.register(name, key) { AppController.perform(hk) }
+        }
+    }
+
     static func perform(_ hk: HK) {
-        guard maxLicensed() else { ActivationWindow.show(); return }
         switch hk {
         case .launcher: LauncherController.shared.toggle()
         case .clipCopy: ClipboardStore.shared.copyAndRemember()
         case .clipHistory: ClipboardPanelController.shared.toggle()
         case .clipPlain: ClipboardStore.shared.pasteLatestPlain()
-        case .ocr: OCR.capture()
-        case .translate: TranslateController.shared.translateSelection()
         case .mic: AudioModel.shared.toggleMic()
         case .convert: ConverterWindow.show(files: [])
+        case .files: FinderWindow.toggle()
+        case .voice: VoiceEngine.shared.keyDown()
+        case .voiceReplace: VoiceEngine.shared.replaceSelection()
         case .snapLeft: SnapController.shared.apply(.left)
         case .snapRight: SnapController.shared.apply(.right)
         case .snapTop: SnapController.shared.apply(.top)
@@ -247,10 +216,6 @@ final class AppController: NSObject, NSPopoverDelegate {
         case .snapRestore: SnapController.shared.restore()
         case .altTab: AltTabController.shared.step(1)
         case .altTabBack: AltTabController.shared.step(-1)
-        case .shelf: ShelfModel.shared.toggle()
-        case .menuBarShow: MenuBarHider.shared.revealAll()
-        case .files: FinderWindow.toggle()
-        case .youtube: YouTubeWidgets.shared.toggle()
         }
     }
 
@@ -266,7 +231,6 @@ final class AppController: NSObject, NSPopoverDelegate {
         statusItem = item
         popover.behavior = .transient
         popover.animates = true
-        popover.appearance = NSAppearance(named: .darkAqua)
         popover.delegate = self
         let hc = NSHostingController(rootView: menuRoot())
         hc.sizingOptions = .preferredContentSize
@@ -276,27 +240,24 @@ final class AppController: NSObject, NSPopoverDelegate {
     }
 
     private func menuRoot() -> AnyView {
-        AnyView(MenuBarView(close: { [weak self] in self?.popover.performClose(nil) })
-            .environment(\.colorScheme, .dark)
-            .langDirection()
-            .id(UUID()))
+        AnyView(MenuBarView(close: { [weak self] in self?.popover.performClose(nil) }).langDirection().id(UUID()))
     }
 
     func updateStatusIcon() {
         guard let b = statusItem?.button else { return }
         let muted = AudioModel.shared.micMuted && Module.audio.isOn
-        let name = muted ? "mic.slash.fill" : (AwakeModel.shared.on ? "cup.and.saucer.fill" : "dock.rectangle")
+        let listening = VoiceEngine.shared.listening
+        let name = listening ? "mic.fill" : muted ? "mic.slash.fill" : (AwakeModel.shared.on ? "cup.and.saucer.fill" : "dock.rectangle")
         let img = NSImage(systemSymbolName: name, accessibilityDescription: "Max Dock")
-        img?.isTemplate = !muted
+        img?.isTemplate = !(muted || listening)
         b.image = img
-        b.contentTintColor = muted ? .systemRed : nil
+        b.contentTintColor = muted || listening ? .systemRed : nil
     }
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
         if popover.isShown { popover.performClose(nil); return }
-        guard LicenseModel.shared.isValid else { ActivationWindow.show(); return }
         AudioModel.shared.refresh()
-        popoverHost?.rootView = menuRoot()   // modullar o'zgargan bo'lsa — yangilanadi
+        popoverHost?.rootView = menuRoot()
         popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }
@@ -308,9 +269,7 @@ final class AppController: NSObject, NSPopoverDelegate {
         set {
             do {
                 if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            } catch {
-                NSLog("Max Dock login item: \(error.localizedDescription)")
-            }
+            } catch { NSLog("Max Dock login item: \(error.localizedDescription)") }
         }
     }
 }

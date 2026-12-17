@@ -11,7 +11,7 @@ enum RevealInFinder {
     nonisolated static func show(_ urls: [URL]) {
         Task { @MainActor in
             guard let first = urls.first else { return }
-            if Module.files.isOn && FilesPrefs.replaceReveal && maxLicensed() { FinderWindow.reveal(first) }
+            if Module.files.isOn && FilesPrefs.replaceReveal { FinderWindow.reveal(first) }
             else { FinderIntegration.revealInSystemFinder(urls) }
         }
     }

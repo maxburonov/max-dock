@@ -111,7 +111,7 @@ final class ConverterModel: ObservableObject {
             }
             if !ok.isEmpty {
                 Toast.show(T("Tayyor: \(ok.count) ta fayl", "Done: \(ok.count) files", "Готово: \(ok.count)"),
-                           ok.first?.output?.lastPathComponent, icon: "checkmark", color: Theme.cyan,
+                           ok.first?.output?.lastPathComponent, icon: "checkmark", color: Theme.brown,
                            actions: [ToastAction(title: T("Körsatiş", "Show", "Показать")) {
                                RevealInFinder.show(ok.compactMap(\.output))
                            }])
@@ -392,7 +392,7 @@ struct ConverterView: View {
             .padding(.top, 14)
 
             VStack(spacing: 8) {
-                Badge(icon: "square.and.arrow.down", color: Theme.cyan, size: 40)
+                Badge(icon: "square.and.arrow.down", color: Theme.brown, size: 40)
                 if model.pending.isEmpty {
                     Text(T("Fayllarni şu yerga taşlang", "Drop files here", "Перетащите файлы сюда")).font(.system(size: 14, weight: .semibold))
                     Text(T("yoki Finderʼda öng tugma → Xizmatlar → Max Dock — Convert",
@@ -483,7 +483,7 @@ struct JobRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text("\(job.src.lastPathComponent) → .\(job.format.ext)").font(.system(size: 12.5)).lineLimit(1)
                 switch job.state {
-                case .running(let p): ProgressView(value: p).tint(Theme.cyan)
+                case .running(let p): ProgressView(value: p).tint(Theme.brown)
                 case .failed(let e): Text(e).font(.system(size: 11)).foregroundStyle(Theme.coral).lineLimit(2)
                 default: EmptyView()
                 }

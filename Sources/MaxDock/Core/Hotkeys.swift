@@ -2,10 +2,13 @@ import AppKit
 import Carbon.HIToolbox
 
 // MARK: - Tugma birikmasi
+//
+// keyCode — macOS virtual key. Modifikator tugmaning o'zi ham bo'lishi mumkin (Fn, ⌥, Caps Lock…),
+// unda mods = 0 va `isModifierKey` true. mods — Carbon bitlari (cmdKey | shiftKey | optionKey | controlKey).
 
 struct Hotkey: Equatable, Codable, Hashable {
     var keyCode: UInt32
-    var mods: UInt32   // Carbon: cmdKey | shiftKey | optionKey | controlKey
+    var mods: UInt32
 
     static let cmd = UInt32(cmdKey), shift = UInt32(shiftKey), opt = UInt32(optionKey), ctrl = UInt32(controlKey)
 
@@ -13,6 +16,9 @@ struct Hotkey: Equatable, Codable, Hashable {
         self.keyCode = UInt32(keyCode)
         self.mods = mods
     }
+
+    /// Modifikator tugmaning o'zi (Fn, ⌥, ⌘, ⌃, ⇧, Caps Lock) — bitta tugma sifatida
+    var isModifierKey: Bool { Hotkey.modifierKeys[Int(keyCode)] != nil }
 
     var display: String {
         var s = ""
@@ -23,7 +29,6 @@ struct Hotkey: Equatable, Codable, Hashable {
         return s + Hotkey.keyName(Int(keyCode))
     }
 
-    /// Saqlash uchun: "kod,mods"
     var storage: String { "\(keyCode),\(mods)" }
 
     init?(storage: String) {
@@ -42,18 +47,46 @@ struct Hotkey: Equatable, Codable, Hashable {
         return m
     }
 
+    static func carbonMods(_ f: CGEventFlags) -> UInt32 {
+        var m: UInt32 = 0
+        if f.contains(.maskCommand) { m |= cmd }
+        if f.contains(.maskShift) { m |= shift }
+        if f.contains(.maskAlternate) { m |= opt }
+        if f.contains(.maskControl) { m |= ctrl }
+        return m
+    }
+
+    var eventFlags: CGEventFlags {
+        var f: CGEventFlags = []
+        if mods & Hotkey.cmd != 0 { f.insert(.maskCommand) }
+        if mods & Hotkey.shift != 0 { f.insert(.maskShift) }
+        if mods & Hotkey.opt != 0 { f.insert(.maskAlternate) }
+        if mods & Hotkey.ctrl != 0 { f.insert(.maskControl) }
+        return f
+    }
+
+    /// Yozib olish: oddiy tugma + modifikator (F-tugmalar modifikatorsiz ham bo'ladi)
     static func from(event e: NSEvent) -> Hotkey? {
         let m = carbonMods(e.modifierFlags)
         let code = Int(e.keyCode)
-        // Faqat modifikatorli birikmalar (F-tugmalar bundan mustasno)
-        let isF = fKeys[code] != nil
-        guard m != 0 || isF else { return nil }
+        guard m != 0 || fKeys[code] != nil else { return nil }
         return Hotkey(code, m)
     }
 
     static let fKeys: [Int: String] = [
         kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5", kVK_F6: "F6",
         kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10", kVK_F11: "F11", kVK_F12: "F12",
+        kVK_F13: "F13", kVK_F14: "F14", kVK_F15: "F15", kVK_F16: "F16", kVK_F17: "F17", kVK_F18: "F18", kVK_F19: "F19",
+    ]
+
+    /// Modifikator tugmalar: kod → nom va mos CGEventFlags (flagsChanged orqali aniqlanadi)
+    static let modifierKeys: [Int: (name: String, flag: CGEventFlags)] = [
+        kVK_Function: ("Fn", .maskSecondaryFn),
+        kVK_Option: ("⌥ (çap)", .maskAlternate), kVK_RightOption: ("⌥ (öng)", .maskAlternate),
+        kVK_Command: ("⌘ (çap)", .maskCommand), kVK_RightCommand: ("⌘ (öng)", .maskCommand),
+        kVK_Control: ("⌃ (çap)", .maskControl), kVK_RightControl: ("⌃ (öng)", .maskControl),
+        kVK_Shift: ("⇧ (çap)", .maskShift), kVK_RightShift: ("⇧ (öng)", .maskShift),
+        kVK_CapsLock: ("Caps Lock", .maskAlphaShift),
     ]
 
     static let names: [Int: String] = [
@@ -64,26 +97,29 @@ struct Hotkey: Equatable, Codable, Hashable {
         kVK_ANSI_Y: "Y", kVK_ANSI_Z: "Z",
         kVK_ANSI_0: "0", kVK_ANSI_1: "1", kVK_ANSI_2: "2", kVK_ANSI_3: "3", kVK_ANSI_4: "4",
         kVK_ANSI_5: "5", kVK_ANSI_6: "6", kVK_ANSI_7: "7", kVK_ANSI_8: "8", kVK_ANSI_9: "9",
-        kVK_Space: "Space", kVK_Tab: "⇥", kVK_Return: "↩", kVK_Escape: "⎋", kVK_Delete: "⌫",
+        kVK_Space: "Space", kVK_Tab: "⇥", kVK_Return: "↩", kVK_Escape: "⎋", kVK_Delete: "⌫", kVK_ForwardDelete: "⌦",
         kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
+        kVK_Home: "↖", kVK_End: "↘", kVK_PageUp: "⇞", kVK_PageDown: "⇟",
         kVK_ANSI_Minus: "-", kVK_ANSI_Equal: "=", kVK_ANSI_LeftBracket: "[", kVK_ANSI_RightBracket: "]",
         kVK_ANSI_Semicolon: ";", kVK_ANSI_Quote: "'", kVK_ANSI_Comma: ",", kVK_ANSI_Period: ".",
         kVK_ANSI_Slash: "/", kVK_ANSI_Backslash: "\\", kVK_ANSI_Grave: "`",
+        kVK_ANSI_KeypadEnter: "⌤", kVK_ANSI_Keypad0: "Num0", kVK_ANSI_Keypad1: "Num1", kVK_ANSI_Keypad2: "Num2",
+        kVK_ANSI_Keypad3: "Num3", kVK_ANSI_Keypad4: "Num4", kVK_ANSI_Keypad5: "Num5", kVK_ANSI_Keypad6: "Num6",
+        kVK_ANSI_Keypad7: "Num7", kVK_ANSI_Keypad8: "Num8", kVK_ANSI_Keypad9: "Num9",
     ]
 
     static func keyName(_ code: Int) -> String {
-        names[code] ?? fKeys[code] ?? "#\(code)"
+        names[code] ?? fKeys[code] ?? modifierKeys[code]?.name ?? "#\(code)"
     }
 }
 
 // MARK: - Ilova bo'ylab tugmalar ro'yxati (standart qiymatlar bilan)
 
 enum HK: String, CaseIterable, Identifiable {
-    case launcher, clipCopy, clipHistory, clipPlain, ocr, translate, mic, convert
+    case launcher, clipCopy, clipHistory, clipPlain, mic, convert, files, voice, voiceReplace
     case snapLeft, snapRight, snapTop, snapBottom, snapMax, snapCenter
     case snapTL, snapTR, snapBL, snapBR, snapThirdL, snapThirdC, snapThirdR, snapRestore
     case altTab, altTabBack
-    case shelf, menuBarShow, files, youtube
 
     var id: String { rawValue }
 
@@ -94,10 +130,11 @@ enum HK: String, CaseIterable, Identifiable {
         case .clipCopy: return Hotkey(kVK_ANSI_C, c | s)
         case .clipHistory: return Hotkey(kVK_ANSI_V, c | s)
         case .clipPlain: return Hotkey(kVK_ANSI_V, c | o | s)
-        case .ocr: return Hotkey(kVK_ANSI_2, c | s)
-        case .translate: return Hotkey(kVK_ANSI_T, k | o)
         case .mic: return Hotkey(kVK_ANSI_M, c | s)
         case .convert: return Hotkey(kVK_ANSI_K, c | s)
+        case .files: return Hotkey(kVK_ANSI_E, k | o)
+        case .voice: return Hotkey(kVK_RightOption, 0)
+        case .voiceReplace: return Hotkey(kVK_ANSI_V, k | o)
         case .snapLeft: return Hotkey(kVK_LeftArrow, k | o)
         case .snapRight: return Hotkey(kVK_RightArrow, k | o)
         case .snapTop: return Hotkey(kVK_UpArrow, k | o)
@@ -114,10 +151,6 @@ enum HK: String, CaseIterable, Identifiable {
         case .snapRestore: return Hotkey(kVK_Delete, k | o)
         case .altTab: return Hotkey(kVK_Tab, o)
         case .altTabBack: return Hotkey(kVK_Tab, o | s)
-        case .shelf: return Hotkey(kVK_ANSI_S, k | o)
-        case .menuBarShow: return Hotkey(kVK_ANSI_B, k | o)
-        case .files: return Hotkey(kVK_ANSI_E, k | o)
-        case .youtube: return Hotkey(kVK_ANSI_W, k | o)
         }
     }
 
@@ -127,10 +160,11 @@ enum HK: String, CaseIterable, Identifiable {
         case .clipCopy: return T("Nusxalaş va eslab qoliş", "Copy and remember", "Копировать и запомнить")
         case .clipHistory: return T("Bufer tarixini oçiş", "Open clipboard history", "Открыть историю буфера")
         case .clipPlain: return T("Oxirgisini formatsiz joylaş", "Paste last as plain text", "Вставить последнее без формата")
-        case .ocr: return T("Ekrandan matn oliş", "Capture text from screen", "Текст с экрана")
-        case .translate: return T("Belgilangan matnni tarjima qiliş", "Translate selection", "Перевести выделенное")
         case .mic: return T("Mikrofonni öçiriş / yoqiş", "Mute / unmute microphone", "Выкл/вкл микрофон")
         case .convert: return T("Konvertorni oçiş", "Open converter", "Открыть конвертер")
+        case .files: return T("Max Finderni oçiş", "Open Max Finder", "Открыть Max Finder")
+        case .voice: return T("Gapiriş (uşlab turiladi yoki bosiladi)", "Dictate (hold or press)", "Диктовка (удерживать или нажать)")
+        case .voiceReplace: return T("Belgilangan matnni ovoz bilan almaştiriş", "Replace selection by voice", "Заменить выделенное голосом")
         case .snapLeft: return T("Çap yarim", "Left half", "Левая половина")
         case .snapRight: return T("Öng yarim", "Right half", "Правая половина")
         case .snapTop: return T("Yuqori yarim", "Top half", "Верхняя половина")
@@ -147,10 +181,6 @@ enum HK: String, CaseIterable, Identifiable {
         case .snapRestore: return T("Oldingi ölçamga qaytariş", "Restore previous size", "Вернуть прежний размер")
         case .altTab: return T("Keyingi oyna", "Next window", "Следующее окно")
         case .altTabBack: return T("Oldingi oyna", "Previous window", "Предыдущее окно")
-        case .shelf: return T("Fayl javonini oçiş", "Open the file shelf", "Открыть полку файлов")
-        case .menuBarShow: return T("Barça yaşirin belgilarni körsatiş", "Show all hidden icons", "Показать все скрытые значки")
-        case .files: return T("Max Finderni oçiş", "Open Max Finder", "Открыть Max Finder")
-        case .youtube: return T("YouTube vidjetlarini körsatiş / yaşirish", "Show / hide YouTube widgets", "Показать / скрыть виджеты YouTube")
         }
     }
 
@@ -158,18 +188,17 @@ enum HK: String, CaseIterable, Identifiable {
         switch self {
         case .launcher: return .launcher
         case .clipCopy, .clipHistory, .clipPlain: return .clipboard
-        case .ocr: return .ocr
-        case .translate: return .translate
         case .mic: return .audio
         case .convert: return .converter
-        case .altTab, .altTabBack: return .altTab
-        case .shelf: return .shelf
-        case .menuBarShow: return .menuBar
         case .files: return .files
-        case .youtube: return .youtube
+        case .voice, .voiceReplace: return .voice
+        case .altTab, .altTabBack: return .altTab
         default: return .snap
         }
     }
+
+    /// Bu tugma bitta modifikator bo'lishi mumkinmi (Max Ovoz uchun)
+    var allowsModifierOnly: Bool { self == .voice }
 
     /// Foydalanuvchi o'zgartirgan yoki standart. nil — o'chirilgan.
     var key: Hotkey? {
@@ -178,30 +207,171 @@ enum HK: String, CaseIterable, Identifiable {
             if s == "none" { return nil }
             return Hotkey(storage: s) ?? defaultKey
         }
-        nonmutating set {
-            UserDefaults.standard.set(newValue?.storage ?? "none", forKey: "hk.\(rawValue)")
-        }
+        nonmutating set { UserDefaults.standard.set(newValue?.storage ?? "none", forKey: "hk.\(rawValue)") }
     }
+
+    func reset() { UserDefaults.standard.removeObject(forKey: "hk.\(rawValue)") }
 }
 
-// MARK: - Carbon global tugmalar (Accessibility ruxsatisiz ishlaydi)
+// MARK: - Global tugmalar dvigateli
+//
+// Asosiy yo'l: CGEvent tap (Accessibility ruxsati bilan) — har qanday tugma, Fn/Caps/⌥ ning o'zi ham,
+// bosib turish (down/up) ham ishlaydi, boshqa ilova band qilgan birikmani ham ushlaydi.
+// Zaxira yo'l: Carbon RegisterEventHotKey — ruxsat berilmaguncha oddiy birikmalar shu orqali ishlaydi.
 
 @MainActor
 final class HotkeyCenter {
     static let shared = HotkeyCenter()
 
-    private var refs: [String: EventHotKeyRef] = [:]
-    private var actions: [UInt32: () -> Void] = [:]
-    private var ids: [String: UInt32] = [:]
-    private var keys: [String: Hotkey] = [:]
+    struct Binding {
+        let key: Hotkey
+        let down: () -> Void
+        let up: (() -> Void)?
+    }
+
+    private var bindings: [String: Binding] = [:]
+    private var tap: CFMachPort?
+    private var tapSource: CFRunLoopSource?
+    private var carbonRefs: [String: EventHotKeyRef] = [:]
+    private var carbonIDs: [UInt32: String] = [:]
     private var nextID: UInt32 = 1
-    private var installed = false
+    private var carbonInstalled = false
+    private var heldModifier: Int?       // hozir bosib turilgan modifikator tugma
+    private var pressedKeys = Set<UInt32>()
     /// Tugma yozib olinayotganda hammasi vaqtincha o'chiriladi
     private(set) var suspended = false
+    /// Tap ishlayaptimi (Accessibility bor)
+    private(set) var tapActive = false
 
-    private func install() {
-        guard !installed else { return }
-        installed = true
+    private init() {}
+
+    // MARK: ro'yxat
+
+    /// name bo'yicha ro'yxatdan o'tkazadi (oldingisi bo'lsa almashtiradi). `up` berilsa — qo'yib yuborilganda chaqiriladi.
+    @discardableResult
+    func register(_ name: String, _ key: Hotkey?, up: (() -> Void)? = nil, action: @escaping () -> Void) -> Bool {
+        unregister(name)
+        guard let key else { return false }
+        bindings[name] = Binding(key: key, down: action, up: up)
+        ensureTap()
+        if !tapActive && !suspended { return registerCarbon(name, key) }
+        return true
+    }
+
+    func unregister(_ name: String) {
+        bindings.removeValue(forKey: name)
+        unregisterCarbon(name)
+    }
+
+    func unregisterAll(prefix: String) {
+        for n in Array(bindings.keys) where n.hasPrefix(prefix) { unregister(n) }
+    }
+
+    func isRegistered(_ name: String) -> Bool { bindings[name] != nil }
+
+    /// Tugma yozib olish paytida: hamma global tugmalar vaqtincha jim
+    func suspend(_ on: Bool) {
+        guard on != suspended else { return }
+        suspended = on
+        if on { for n in Array(carbonRefs.keys) { unregisterCarbon(n) } }
+        else if !tapActive { for (n, b) in bindings { registerCarbon(n, b.key) } }
+    }
+
+    /// Ruxsat o'zgarganda chaqiriladi: tap ochiladi, Carbon zaxirasi yopiladi (yoki aksincha)
+    func refresh() {
+        ensureTap()
+        if tapActive {
+            for n in Array(carbonRefs.keys) { unregisterCarbon(n) }
+        } else if !suspended {
+            for (n, b) in bindings where carbonRefs[n] == nil { registerCarbon(n, b.key) }
+        }
+    }
+
+    // MARK: CGEvent tap
+
+    private func ensureTap() {
+        if tap != nil { if let t = tap, !CGEvent.tapIsEnabled(tap: t) { CGEvent.tapEnable(tap: t, enable: true) }; return }
+        guard Perms.accessibility else { tapActive = false; return }
+        let mask: CGEventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
+        guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                        eventsOfInterest: mask, callback: { _, type, event, _ in
+            // Tizim tapni o'chirib qo'ysa (sekinlik) — qayta yoqamiz
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                Task { @MainActor in HotkeyCenter.shared.reenable() }
+                return Unmanaged.passUnretained(event)
+            }
+            return HotkeyCenter.handle(type: type, event: event)
+        }, userInfo: nil) else { tapActive = false; return }
+        tap = t
+        let src = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
+        tapSource = src
+        CFRunLoopAddSource(CFRunLoopGetMain(), src, .commonModes)
+        CGEvent.tapEnable(tap: t, enable: true)
+        tapActive = true
+    }
+
+    private func reenable() { if let t = tap { CGEvent.tapEnable(tap: t, enable: true) } }
+
+    /// Tap callback'idan (asosiy oqimda, run loop ichida) chaqiriladi. nil qaytsa — tugma "yeyiladi".
+    nonisolated private static func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+        // Tap asosiy run loop'da — MainActor'ga xavfsiz o'tamiz
+        let eat = MainActor.assumeIsolated { HotkeyCenter.shared.process(type: type, event: event) }
+        return eat ? nil : Unmanaged.passUnretained(event)
+    }
+
+    /// true — hodisa yutildi
+    private func process(type: CGEventType, event: CGEvent) -> Bool {
+        guard !suspended else { return false }
+        let code = UInt32(event.getIntegerValueField(.keyboardEventKeycode))
+        let mods = Hotkey.carbonMods(event.flags)
+
+        switch type {
+        case .keyDown:
+            let repeatPress = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+            var hit = false
+            for (_, b) in bindings where !b.key.isModifierKey && b.key.keyCode == code && b.key.mods == mods {
+                hit = true
+                if repeatPress { continue }
+                pressedKeys.insert(code)
+                b.down()
+            }
+            return hit
+        case .keyUp:
+            guard pressedKeys.remove(code) != nil else { return false }
+            var hit = false
+            for (_, b) in bindings where !b.key.isModifierKey && b.key.keyCode == code {
+                hit = true
+                b.up?()
+            }
+            return hit
+        case .flagsChanged:
+            guard let info = Hotkey.modifierKeys[Int(code)] else { return false }
+            let pressed = event.flags.contains(info.flag) && (code != UInt32(kVK_CapsLock) || heldModifier == nil)
+            let hasBinding = bindings.values.contains { $0.key.isModifierKey && $0.key.keyCode == code }
+            guard hasBinding else { return false }
+            if pressed && heldModifier == nil {
+                heldModifier = Int(code)
+                for (_, b) in bindings where b.key.isModifierKey && b.key.keyCode == code { b.down() }
+            } else if !pressed && heldModifier == Int(code) {
+                heldModifier = nil
+                for (_, b) in bindings where b.key.isModifierKey && b.key.keyCode == code { b.up?() }
+            } else if code == UInt32(kVK_CapsLock) {
+                // Caps Lock: bosilganda down, qayta bosilganda up (holat almashadi)
+                if heldModifier == nil { heldModifier = Int(code); for (_, b) in bindings where b.key.isModifierKey && b.key.keyCode == code { b.down() } }
+                else { heldModifier = nil; for (_, b) in bindings where b.key.isModifierKey && b.key.keyCode == code { b.up?() } }
+            }
+            // Caps Lock bog'langan bo'lsa — chiroq yonib qolmasin
+            return code == UInt32(kVK_CapsLock)
+        default:
+            return false
+        }
+    }
+
+    // MARK: Carbon zaxira
+
+    private func installCarbon() {
+        guard !carbonInstalled else { return }
+        carbonInstalled = true
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, event, _ -> OSStatus in
             var hk = EventHotKeyID()
@@ -209,71 +379,36 @@ final class HotkeyCenter {
                                        nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
             guard st == noErr else { return st }
             let id = hk.id
-            Task { @MainActor in HotkeyCenter.shared.fire(id) }
+            Task { @MainActor in HotkeyCenter.shared.fireCarbon(id) }
             return noErr
         }, 1, &spec, nil, nil)
     }
 
-    private func fire(_ id: UInt32) {
-        guard !suspended else { return }
-        actions[id]?()
+    private func fireCarbon(_ id: UInt32) {
+        guard !suspended, let name = carbonIDs[id], let b = bindings[name] else { return }
+        b.down()
+        // Carbon'da keyUp yo'q — bosib turish rejimi uchun qisqa vaqtdan keyin up
+        if let up = b.up { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { up() } }
     }
 
-    /// name bo'yicha ro'yxatdan o'tkazadi (oldingisi bo'lsa almashtiradi). Muvaffaqiyatli bo'lsa true.
     @discardableResult
-    func register(_ name: String, _ key: Hotkey?, action: @escaping () -> Void) -> Bool {
-        install()
-        unregister(name)
-        guard let key else { return false }
+    private func registerCarbon(_ name: String, _ key: Hotkey) -> Bool {
+        guard !key.isModifierKey else { return false }   // Carbon modifikator-tugmani bilmaydi
+        installCarbon()
+        unregisterCarbon(name)
         let id = nextID
         nextID += 1
-        if suspended {
-            ids[name] = id
-            keys[name] = key
-            actions[id] = action
-            return true
-        }
         var ref: EventHotKeyRef?
         let hkID = EventHotKeyID(signature: OSType(0x4D584443), id: id) // 'MXDC'
-        let st = RegisterEventHotKey(key.keyCode, key.mods, hkID, GetApplicationEventTarget(), 0, &ref)
-        guard st == noErr, let ref else { return false }
-        refs[name] = ref
-        ids[name] = id
-        keys[name] = key
-        actions[id] = action
+        guard RegisterEventHotKey(key.keyCode, key.mods, hkID, GetApplicationEventTarget(), 0, &ref) == noErr, let ref else { return false }
+        carbonRefs[name] = ref
+        carbonIDs[id] = name
         return true
     }
 
-    func unregister(_ name: String) {
-        if let r = refs.removeValue(forKey: name) { UnregisterEventHotKey(r) }
-        if let id = ids.removeValue(forKey: name) { actions.removeValue(forKey: id) }
-        keys.removeValue(forKey: name)
-    }
-
-    func unregisterAll(prefix: String) {
-        for n in Set(refs.keys).union(keys.keys) where n.hasPrefix(prefix) { unregister(n) }
-    }
-
-    func isRegistered(_ name: String) -> Bool { refs[name] != nil }
-
-    /// Tugma yozib olish paytida: barcha global tugmalarni vaqtincha bo'shatamiz,
-    /// aks holda yangi birikma tizimga yetib bormaydi.
-    func suspend(_ on: Bool) {
-        guard on != suspended else { return }
-        suspended = on
-        if on {
-            for (_, r) in refs { UnregisterEventHotKey(r) }
-            refs.removeAll()
-        } else {
-            for (name, key) in keys {
-                guard let id = ids[name] else { continue }
-                var ref: EventHotKeyRef?
-                let hkID = EventHotKeyID(signature: OSType(0x4D584443), id: id)
-                if RegisterEventHotKey(key.keyCode, key.mods, hkID, GetApplicationEventTarget(), 0, &ref) == noErr, let ref {
-                    refs[name] = ref
-                }
-            }
-        }
+    private func unregisterCarbon(_ name: String) {
+        if let r = carbonRefs.removeValue(forKey: name) { UnregisterEventHotKey(r) }
+        if let id = carbonIDs.first(where: { $0.value == name })?.key { carbonIDs.removeValue(forKey: id) }
     }
 }
 
@@ -295,6 +430,27 @@ enum KeySim {
 
     static func backspace(_ n: Int) {
         for _ in 0..<max(0, n) { press(kVK_Delete) }
+    }
+
+    /// Matnni to'g'ridan-to'g'ri Unicode sifatida kiritadi (bufersiz). Har qanday ilovada ishlaydi.
+    static func typeUnicode(_ text: String) {
+        guard !text.isEmpty else { return }
+        let src = CGEventSource(stateID: .hidSystemState)
+        let units = Array(text.utf16)
+        var i = 0
+        while i < units.count {
+            let chunk = Array(units[i..<min(i + 20, units.count)])
+            i += chunk.count
+            guard let down = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true),
+                  let up = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: false) else { continue }
+            chunk.withUnsafeBufferPointer { p in
+                down.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: p.baseAddress)
+                up.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: p.baseAddress)
+            }
+            down.post(tap: .cghidEventTap)
+            up.post(tap: .cghidEventTap)
+            usleep(1500)
+        }
     }
 }
 

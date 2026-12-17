@@ -1,33 +1,33 @@
-# Max Dock
+# Max Dock 1.0
 
-Apple Silicon Mac uchun bitta yengil menyu-panel ilovasida 13 ta qulaylik:
+Apple Silicon Mac uchun bitta yengil menyu-panel ilovasi. Faqat kerakli, har kuni ishlatiladigan narsalar:
 
-| Funksiya | Tugma |
-|---|---|
-| Tezkor ishga tushirgich (ilova, fayl, hisob, valyuta) | ⌥Space |
-| Bufer tarixi | ⌘⇧C nusxalash · ⌘⇧V tarix · ⌘⌥⇧V formatsiz |
-| Matn shablonlari | `;tel` → to'liq matn |
-| Ilovaga tugma | o'zingiz belgilaysiz |
-| Oyna joylash | ⌃⌥ ← → ↑ ↓ ↩ C U I J K D F G ⌫ · chetga sudrash |
-| Alt-Tab | ⌥Tab |
-| Dock ko'rinishlari | belgiga sichqoncha |
-| Ekrandan matn (OCR) | ⌘⇧2 |
-| Tarjima | ⌃⌥T |
-| Audio qurilma va sample rate | menyu paneli |
-| Mikrofonni o'chirish | ⌘⇧M |
-| Uyg'oq rejim | menyu paneli |
-| Ish rejimlari (Studio …) | menyu paneli |
-| Konvertor | ⌘⇧K · Finder → Xizmatlar |
-| Yuklanmalarni tartiblash | avtomatik |
+| Modul | Nima qiladi | Tugma |
+|---|---|---|
+| Bufer tarixi | Nusxalangan matn, havola, rasmlarni eslab qoladi | ⌘⇧C nusxalash · ⌘⇧V tarix · ⌘⌥⇧V formatsiz |
+| Max Finder | Ikki panelli fayl menejeri, tez qidiruv, Telegramga yuborish (⌘⇧T), AirDrop, fleshka yordamchisi | ⌃⌥E |
+| Ishga tushirgich | Ilova, fayl, hisob-kitob, valyuta | ⌥Space |
+| Oyna joylash | Yarim / chorak / uchdan bir, chetga sudrash | ⌃⌥ ← → ↑ ↓ ↩ … |
+| Alt-Tab | Barcha oynalar rasm bilan | ⌥Tab |
+| Dock ko'rinishlari | Belgiga sichqoncha — oynalar | — |
+| Audio | Chiqish/kirish qurilmasi, sample rate, mikrofon | ⌘⇧M |
+| Uyg'oq rejim | Render tugaguncha Mac uxlamaydi | menyu |
+| Konvertor | Audio, video, rasm | ⌘⇧K · Finder → Xizmatlar |
+| Tartib | Yuklanmalar va Ish stolidagi *tinch yotgan* fayllar o'z papkasiga (ochiq fayl hech qachon ko'chmaydi) | menyu |
+| Max Ovoz | Ovozni matnga — oflayn (tinyasr), istalgan dasturda, o'z tugmangiz bilan (Fn, ⌥, Caps Lock ham bo'ladi) | ⌥ (o'ng) ushlab |
 
-Barcha tugmalarni sozlamalarda o'zgartirish mumkin. Til: o'zbek, ingliz, rus.
+Barcha tugmalar sozlamalarda o'zgaradi. Til: o'zbek (yangi lotin), ingliz, rus. Max Dock Dock'da hech qachon ko'rinmaydi — faqat menyu panelida.
 
 ## Ruxsatlar
-- **Accessibility** — joylash, oyna joylash, Alt-Tab, Dock ko'rinishlari, shablonlar, tarjima.
-- **Screen Recording** — oyna rasmlari va OCR.
+- **Accessibility** — tugmalar dvigateli (CGEvent tap), joylash, oyna joylash, Alt-Tab, Dock ko'rinishlari, Max Ovoz matn kiritishi.
+- **Screen Recording** — Alt-Tab va Dock'dagi oyna rasmlari.
+- **Mikrofon** — Max Ovoz.
 
 ## Yig'ish
 ```sh
 zsh build.sh            # build/Max Dock.app va build/MaxDock-<versiya>.dmg
 ```
-GitHub Actions har `main` push'ida DMG'ni Releases'ga joylaydi; ilova o'zi yangilanadi.
+Max Ovoz uchun Rust kerak (`cargo`): build.sh tinyasr'ni `Vendor/tinyasr` ga yig'adi. GitHub Actions har `main` push'ida DMG'ni Releases'ga joylaydi; ilova o'zi yangilanadi.
+
+## Litsenziya
+Max Ovoz [tinyasr](https://github.com/dkaraush/tinyasr) (GPL-3.0-or-later) asosida; shu sababli Max Dock ham GPL-3.0 ostida, manba ochiq.

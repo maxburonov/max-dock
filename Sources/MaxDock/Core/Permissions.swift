@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import ApplicationServices
 
 enum Perms {
@@ -14,6 +15,16 @@ enum Perms {
 
     static func askScreen() {
         if !CGRequestScreenCaptureAccess() { open("Privacy_ScreenCapture") }
+    }
+
+    static var microphone: Bool { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
+
+    static func askMicrophone(_ done: @escaping (Bool) -> Void) {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: done(true)
+        case .notDetermined: AVCaptureDevice.requestAccess(for: .audio) { ok in DispatchQueue.main.async { done(ok) } }
+        default: open("Privacy_Microphone"); done(false)
+        }
     }
 
     static func open(_ anchor: String) {

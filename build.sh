@@ -1,7 +1,7 @@
 #!/bin/zsh
-# Max Dock — Apple Silicon uchun .app va .dmg yig'ish
-# Ishlatish:  ./build.sh            (versiya: 0.1.2)
-#             ./build.sh 0.1.3      (yangi versiya)
+# Max Dock 1.0 — Apple Silicon uchun .app va .dmg yig'ish
+# Ishlatish:  ./build.sh            (versiya: .version)
+#             ./build.sh 1.0.1      (yangi versiya)
 set -e
 setopt pipefail
 cd "$(dirname "$0")"
@@ -9,30 +9,45 @@ cd "$(dirname "$0")"
 VERSION="${1:-$(cat .version)}"
 BUILD="$(date +%Y%m%d%H%M)"
 APP="build/Max Dock.app"
+TINYASR_REPO="https://github.com/dkaraush/tinyasr"
+TINYASR_COMMIT="fcb04d3b46fde69a6f73461a75567f94d613f0f9"   # VoiceModels.commit bilan bir xil
 
-# "Max Dock Dev" sertifikati bo'lsa — barqaror imzo (ruxsatlar har build'da yo'qolmaydi)
 IDENTITY="-"
 if security find-identity -p codesigning 2>/dev/null | grep -q "Max Dock Dev"; then IDENTITY="Max Dock Dev"; fi
-if [ -n "$MAC_CERT_P12" ] && [ "$IDENTITY" = "-" ]; then
-  echo "❌ MAC_CERT_P12 bor, lekin «Max Dock Dev» sertifikati topilmadi"; exit 1
+
+# ── tinyasr (Rust → statik kutubxona) ───────────────────────────────────────
+LIB="Vendor/tinyasr/lib/libtinyasr.a"
+STAMP="Vendor/tinyasr/lib/.commit"
+if [ ! -f "$LIB" ] || [ "$(cat "$STAMP" 2>/dev/null)" != "$TINYASR_COMMIT" ]; then
+  if ! command -v cargo >/dev/null 2>&1 && [ -x "$HOME/.cargo/bin/cargo" ]; then export PATH="$HOME/.cargo/bin:$PATH"; fi
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "❌ Rust (cargo) topilmadi — Max Ovoz uchun kerak. O'rnatish:"
+    echo "   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y"
+    exit 1
+  fi
+  echo "▶ tinyasr yig'ilmoqda (${TINYASR_COMMIT:0:12})…"
+  SRC="Vendor/tinyasr/src"
+  if [ ! -d "$SRC/.git" ]; then
+    rm -rf "$SRC"; mkdir -p "$SRC"
+    git -C "$SRC" init -q
+    git -C "$SRC" remote add origin "$TINYASR_REPO"
+    # Faqat kod: modellar papkasi (1.3 GB) yuklanmaydi
+    git -C "$SRC" sparse-checkout set --no-cone src include Cargo.toml README.md LICENSE
+  fi
+  git -C "$SRC" fetch -q --depth 1 --filter=blob:none origin "$TINYASR_COMMIT"
+  git -C "$SRC" checkout -q FETCH_HEAD
+  (cd "$SRC" && cargo build --release --features c-api --target aarch64-apple-darwin 2>&1 | grep -v "^warning: " || true)
+  OUT="$SRC/target/aarch64-apple-darwin/release/libtinyasr.a"
+  [ -f "$OUT" ] || { echo "❌ libtinyasr.a yig'ilmadi"; exit 1; }
+  mkdir -p Vendor/tinyasr/lib
+  cp "$OUT" "$LIB"
+  cp "$SRC/include/tinyasr.h" Sources/CTinyASR/include/tinyasr.h
+  echo "$TINYASR_COMMIT" > "$STAMP"
 fi
 
-# Butunlik tekshiruvi: dastur faqat shu sertifikat bilan imzolangan bo'lsa ishlaydi
-SHIELD="Sources/MaxDock/Core/Shield.swift"
-mkdir -p build; cp "$SHIELD" build/shield.bak
-trap 'mv -f build/shield.bak "$SHIELD" 2>/dev/null || true' EXIT
-if [ "$IDENTITY" != "-" ]; then
-  PEM="$(security find-certificate -c "Max Dock Dev" -p)"
-  [ -n "$PEM" ] || { echo "❌ Sertifikat o'qilmadi"; exit 1; }
-  CERT_HASH="$(printf '%s\n' "$PEM" | openssl x509 -outform der | shasum -a 256 | cut -d' ' -f1)"
-  [ ${#CERT_HASH} -eq 64 ] || { echo "❌ Sertifikat xeshi olinmadi"; exit 1; }
-  sed -i '' "s/__MAX_CERT_SHA256__/$CERT_HASH/" "$SHIELD"
-  echo "▶ Butunlik tekshiruvi yoqildi (${CERT_HASH:0:12}…)"
-fi
-
+# ── Swift ───────────────────────────────────────────────────────────────────
 echo "▶ Kompilyatsiya (arm64, release)…"
 swift build -c release --arch arm64
-
 BIN="$(swift build -c release --arch arm64 --show-bin-path)/MaxDock"
 
 echo "▶ .app paketi…"
@@ -70,25 +85,14 @@ rm -rf "$FSET"
 strip -x "$APP/Contents/MacOS/MaxDock" || true
 echo "▶ Imzolash ($IDENTITY)…"
 if [ "$IDENTITY" = "-" ]; then
-  # Sertifikatsiz (oddiy) imzoda macOS ruxsatlarni (Accessibility, Screen Recording) kod xeshi bo'yicha eslab qoladi,
-  # xesh esa har versiyada o'zgaradi — shuning uchun yangilanganda ruxsat qayta so'raladi.
-  # Barqaror "designated requirement" (faqat identifikator) berilsa, ruxsat versiyalar orasida saqlanadi.
+  # Barqaror "designated requirement" — ruxsatlar (Accessibility, Mikrofon) versiyalar orasida saqlanadi
   codesign --force --sign - -r '=designated => identifier "uz.max.finder"' "$FL"
   codesign --force --sign - -r '=designated => identifier "uz.max.dock"' "$APP"
-  DR_OUT="$(codesign -d -r- "$APP" 2>&1)"
-  [[ "$DR_OUT" == *'identifier "uz.max.dock"'* ]] || { echo "❌ Barqaror imzo talabi o'rnatilmadi"; exit 1; }
 else
   codesign --force --sign "$IDENTITY" "$FL"
   codesign --force --deep --sign "$IDENTITY" "$APP"
 fi
 codesign --verify --deep --strict "$APP"
-if [ "$IDENTITY" != "-" ]; then
-  rm -f build/leaf0 build/leaf1 build/leaf2 build/leaf3
-  (cd build && codesign -d --extract-certificates=leaf "../$APP" 2>/dev/null)
-  SIGNED="$(shasum -a 256 build/leaf0 | cut -d' ' -f1)"
-  [ "$SIGNED" = "$CERT_HASH" ] || { echo "❌ Imzo sertifikati mos kelmadi"; exit 1; }
-  rm -f build/leaf0 build/leaf1 build/leaf2 build/leaf3
-fi
 
 echo "▶ DMG…"
 DMG="build/MaxDock-$VERSION.dmg"
@@ -102,4 +106,3 @@ rm -rf "$STAGE" "$ICONSET"
 
 echo "✅ Tayyor: $APP"
 echo "✅ DMG:    $DMG"
-echo "Ishga tushirish: open \"$APP\""
