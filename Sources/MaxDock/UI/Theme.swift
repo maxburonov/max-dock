@@ -24,8 +24,8 @@ enum Theme {
     static let toggle = c(0x30D158)
 
     // Tizim ko'rinishiga moslashuvchi yuzalar: sozlamalar oynasi och/to'q rejimda ham tiniq
-    static let card = Color.primary.opacity(0.055)
-    static let cardHi = Color.primary.opacity(0.11)
+    static let card = Color.primary.opacity(0.07)
+    static let cardHi = Color.primary.opacity(0.13)
     static let stroke = Color.primary.opacity(0.12)
     /// Ikkilamchi matn — xira emas, o'qiladi
     static let muted = Color(nsColor: .secondaryLabelColor)

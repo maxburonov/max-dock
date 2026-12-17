@@ -227,6 +227,8 @@ final class HotkeyCenter {
         let key: Hotkey
         let down: () -> Void
         let up: (() -> Void)?
+        /// Modifikator-tugma ushlab turilganda boshqa tugma bosilsa (⌥+harf kabi oddiy birikma) — bekor
+        let cancel: (() -> Void)?
     }
 
     private var bindings: [String: Binding] = [:]
@@ -249,10 +251,10 @@ final class HotkeyCenter {
 
     /// name bo'yicha ro'yxatdan o'tkazadi (oldingisi bo'lsa almashtiradi). `up` berilsa — qo'yib yuborilganda chaqiriladi.
     @discardableResult
-    func register(_ name: String, _ key: Hotkey?, up: (() -> Void)? = nil, action: @escaping () -> Void) -> Bool {
+    func register(_ name: String, _ key: Hotkey?, up: (() -> Void)? = nil, cancel: (() -> Void)? = nil, action: @escaping () -> Void) -> Bool {
         unregister(name)
         guard let key else { return false }
-        bindings[name] = Binding(key: key, down: action, up: up)
+        bindings[name] = Binding(key: key, down: action, up: up, cancel: cancel)
         ensureTap()
         if !tapActive && !suspended { return registerCarbon(name, key) }
         return true
@@ -327,6 +329,12 @@ final class HotkeyCenter {
 
         switch type {
         case .keyDown:
+            // Modifikator-tugma ushlab turilgan paytda boshqa tugma bosildi — bu oddiy birikma (⌥+harf), bizniki emas
+            if let held = heldModifier {
+                heldModifier = nil
+                for (_, b) in bindings where b.key.isModifierKey && Int(b.key.keyCode) == held { (b.cancel ?? b.up)?() }
+                return false
+            }
             let repeatPress = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
             var hit = false
             for (_, b) in bindings where !b.key.isModifierKey && b.key.keyCode == code && b.key.mods == mods {
@@ -443,6 +451,8 @@ enum KeySim {
             i += chunk.count
             guard let down = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true),
                   let up = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: false) else { continue }
+            // Bosib turilgan modifikator (PTT) matnga ta'sir qilmasin
+            down.flags = []; up.flags = []
             chunk.withUnsafeBufferPointer { p in
                 down.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: p.baseAddress)
                 up.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: p.baseAddress)

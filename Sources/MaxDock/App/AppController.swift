@@ -183,7 +183,7 @@ final class AppController: NSObject, NSPopoverDelegate {
         guard hk.module.isOn, let key = hk.key else { return true }
         switch hk {
         case .voice:
-            return hc.register(name, key, up: { VoiceEngine.shared.keyUp() }) { VoiceEngine.shared.keyDown() }
+            return hc.register(name, key, up: { VoiceEngine.shared.keyUp() }, cancel: { VoiceEngine.shared.cancelIfJustStarted() }) { VoiceEngine.shared.keyDown() }
         default:
             return hc.register(name, key) { AppController.perform(hk) }
         }

@@ -279,7 +279,7 @@ final class LauncherModel: ObservableObject {
     }
 
     func commands() -> [(String, String, () -> Void)] {
-        var list: [(String, String, () -> Void)] = [
+        let list: [(String, String, () -> Void)] = [
             (T("Max Dock sozlamalari", "Max Dock settings", "Настройки Max Dock"), "Max Dock", { SettingsWindow.show() }),
             (T("Uyğoq rejim", "Keep awake", "Не спать"), T("Mac uxlamasin — yoqiş/öçiriş", "Toggle keep awake", "Вкл/выкл"),
              { AwakeModel.shared.toggle() }),

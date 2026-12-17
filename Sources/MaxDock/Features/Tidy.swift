@@ -130,6 +130,7 @@ final class TidyModel: ObservableObject {
     func start() {
         guard !running else { return }
         running = true
+        _ = since
         restartWatch()
         // Har 5 daqiqada tekshiruv — "tinch yotish" vaqti o'tgan fayllar shu yerda ko'chadi
         let t = Timer(timeInterval: 300, repeats: true) { _ in Task { @MainActor in TidyModel.shared.tick() } }
@@ -176,6 +177,14 @@ final class TidyModel: ObservableObject {
     }
 
     /// Yuklanmalar: ko'chirishga nomzodlar (manual — tinch vaqt 2 daqiqa, aks holda quietMinutes)
+    /// Modul yoqilgan vaqt — undan oldin qo'shilgan fayllarga avtomatik tegilmaydi (faqat «Hozir tartiblash»)
+    private var since: Date {
+        if let t = UserDefaults.standard.object(forKey: "tidy.since") as? Double { return Date(timeIntervalSince1970: t) }
+        let now = Date()
+        UserDefaults.standard.set(now.timeIntervalSince1970, forKey: "tidy.since")
+        return now
+    }
+
     private func downloadCandidates(manual: Bool) -> [(URL, URL)] {
         let catFolders = Set(SortCategory.allCases.map { name($0) })
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey, .contentAccessDateKey, .fileSizeKey, .addedToDirectoryDateKey]
@@ -195,6 +204,7 @@ final class TidyModel: ObservableObject {
             // Tinch yotish: o'zgargan, ochilgan yoki qo'shilgan vaqtdan eng yangisi
             let last = [v.contentModificationDate, v.contentAccessDate, v.addedToDirectoryDate].compactMap { $0 }.max() ?? Date()
             if Date().timeIntervalSince(last) < quiet { continue }
+            if !manual, let added = v.addedToDirectoryDate, added < since { continue }
             guard let destDir = destination(for: ext) else { continue }
             if destDir.standardizedFileURL.path == downloads.standardizedFileURL.path { continue }
             if destDir.path.hasPrefix("/Volumes/") {
@@ -220,6 +230,7 @@ final class TidyModel: ObservableObject {
             if skip.contains(ext) || TidyModel.partial.contains(ext) { continue }
             let last = [v.contentModificationDate, v.contentAccessDate, v.addedToDirectoryDate].compactMap { $0 }.max() ?? Date()
             if Date().timeIntervalSince(last) < age { continue }
+            if !manual, let added = v.addedToDirectoryDate, added < since { continue }
             if desktopMonthly {
                 plan.append((u, archive.appendingPathComponent(df.string(from: last), isDirectory: true)))
             } else if let c = SortCategory.allCases.first(where: { $0.exts.contains(ext) }) {

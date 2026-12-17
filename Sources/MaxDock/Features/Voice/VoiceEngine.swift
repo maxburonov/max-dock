@@ -140,6 +140,12 @@ final class VoiceEngine: ObservableObject {
 
     func toggle() { listening ? finish() : begin() }
 
+    /// Modifikator ushlab turib boshqa tugma bosildi (⌥+harf): yozish 1.5 s ichida boshlangan bo'lsa — bekor, aks holda tugatiladi
+    func cancelIfJustStarted() {
+        guard listening else { return }
+        if let s = holdStart, Date().timeIntervalSince(s) < 1.5 { cancel() } else { finish() }
+    }
+
     // MARK: sessiya
 
     private func begin() {

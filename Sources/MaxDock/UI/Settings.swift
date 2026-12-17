@@ -348,8 +348,9 @@ struct HotkeyRecorder: View {
             // Modifikatorning o'zi: bosildi → qo'yib yuborildi (orada boshqa tugma bosilmagan)
             flagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { e in
                 let code = Int(e.keyCode)
-                guard Hotkey.modifierKeys[code] != nil else { return e }
-                let pressed = !e.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty || code == kVK_Function || code == kVK_CapsLock
+                guard let info = Hotkey.modifierKeys[code] else { return e }
+                let pressed = e.modifierFlags.contains(NSEvent.ModifierFlags(rawValue: UInt(info.flag.rawValue)))
+                if code == kVK_CapsLock { key = Hotkey(code, 0); stop(); return e }   // Caps Lock: bitta bosish yetarli
                 if pressed && pendingMod == nil { pendingMod = code }
                 else if let p = pendingMod, p == code || !pressed { key = Hotkey(p, 0); stop() }
                 return e
