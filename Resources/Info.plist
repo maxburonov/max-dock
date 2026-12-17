@@ -16,10 +16,9 @@
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>MaxUpdateRepo</key><string>maxburonov/max-dock</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>Max Dock sorts newly downloaded files into folders.</string>
-    <key>NSCalendarsUsageDescription</key><string>Max Dock shows your events in the menu bar and adds new ones.</string>
-    <key>NSCalendarsFullAccessUsageDescription</key><string>Max Dock shows your events in the menu bar and adds new ones.</string>
-    <key>NSAppleEventsUsageDescription</key><string>Max Dock opens and closes apps in work modes.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Max Dock tidies idle files in Downloads into folders.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Max Dock tidies idle files on the Desktop into folders.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Max Ovoz turns your speech into text, fully offline.</string>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>

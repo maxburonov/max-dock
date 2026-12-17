@@ -113,6 +113,16 @@ extension FinderState {
         }
         add(T("Tez köriş", "Quick Look", "Быстрый просмотр"), key: " ", mods: [], symbol: "eye") { [weak self] in self?.quickLook() }
         sep()
+        let files = sel.filter { $0.archivePath == nil }.map(\.url)
+        if !files.isEmpty {
+            add(T("Telegramga yuboriş", "Send to Telegram", "Отправить в Telegram"), key: "t", mods: [.command, .shift], symbol: "paperplane.fill") { Share.telegram(files) }
+            add("AirDrop", symbol: "wifi") { Share.airDrop(files) }
+            let more = NSMenuItem(title: T("Ulaşiş…", "Share…", "Поделиться…"), action: nil, keyEquivalent: "")
+            more.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: nil)
+            more.submenu = Share.menu(files)
+            m.addItem(more)
+            sep()
+        }
         add(T("Qirqiş", "Cut", "Вырезать"), key: "x", symbol: "scissors") { [weak self] in self?.cut() }
         add(T("Nusxalaş", "Copy", "Копировать"), key: "c", symbol: "doc.on.doc") { [weak self] in self?.copy() }
         add(T("Joylaş", "Paste", "Вставить"), key: "v", symbol: "doc.on.clipboard") { [weak self] in self?.paste() }

@@ -279,21 +279,18 @@ final class LauncherModel: ObservableObject {
     }
 
     func commands() -> [(String, String, () -> Void)] {
-        var list: [(String, String, () -> Void)] = [
+        let list: [(String, String, () -> Void)] = [
             (T("Max Dock sozlamalari", "Max Dock settings", "Настройки Max Dock"), "Max Dock", { SettingsWindow.show() }),
             (T("Uyğoq rejim", "Keep awake", "Не спать"), T("Mac uxlamasin — yoqiş/öçiriş", "Toggle keep awake", "Вкл/выкл"),
              { AwakeModel.shared.toggle() }),
-            (T("Ekrandan matn oliş", "Capture text", "Текст с экрана"), "OCR", { OCR.capture() }),
+            (T("Max Finder", "Max Finder", "Max Finder"), T("Fayl menejerini oçiş", "Open the file manager", "Открыть файловый менеджер"), { FinderWindow.show() }),
+            (T("Bufer tarixi", "Clipboard history", "История буфера"), HK.clipHistory.key?.display ?? "", { ClipboardPanelController.shared.toggle() }),
+            (T("Hozir tartiblaş", "Tidy now", "Разложить сейчас"), T("Yuklanmalar va Iş stoli", "Downloads and Desktop", "Загрузки и Рабочий стол"), { TidyModel.shared.run(manual: true) }),
             (T("Konvertor", "Converter", "Конвертер"), "MP3 · WAV · MP4 · JPG", { ConverterWindow.show(files: []) }),
             (T("Macʼni uxlatiş", "Sleep Mac", "Сон"), "pmset sleepnow", { Shell.run("/usr/bin/pmset", ["sleepnow"]) }),
             (T("Ekranni öçiriş", "Turn display off", "Выключить экран"), "pmset displaysleepnow",
              { Shell.run("/usr/bin/pmset", ["displaysleepnow"]) }),
         ]
-        for m in ModesStore.shared.modes {
-            let title: String = T("Rejim: \(m.name)", "Mode: \(m.name)", "Режим: \(m.name)")
-            let sub: String = T("Iş rejimini yoqiş", "Activate work mode", "Включить режим")
-            list.append((title, sub, { ModesStore.shared.activate(m) }))
-        }
         return list
     }
 
@@ -498,7 +495,7 @@ struct LaunchRow: View {
         case .command:
             Badge(icon: "bolt.fill", color: Theme.yellow, size: 34)
         case .web:
-            Badge(icon: "globe", color: Theme.sky, size: 34)
+            Badge(icon: "globe", color: Theme.blue, size: 34)
         }
     }
 }

@@ -565,6 +565,8 @@ final class FinderState: ObservableObject {
             case 51: trashSelected(); return true                       // ⌘⌫
             case 15: pane.reload(); return true                         // ⌘R
             case 34 where shift: newFolder(withSelection: true); return true // ⌘⇧I (papka + elementlar)
+            case 17 where shift:                                        // ⌘⇧T — Telegramga
+                Share.telegram(pane.selectedItems.filter { $0.archivePath == nil }.map(\.url)); return true
             default: return false
             }
         }
