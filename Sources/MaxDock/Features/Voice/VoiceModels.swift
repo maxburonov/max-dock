@@ -17,10 +17,10 @@ final class VoiceModels: ObservableObject {
     static let shared = VoiceModels()
 
     /// tinyasr repo'sidagi modellar (commit'ga bog'langan — fayl formati o'zgarsa buzilmasin)
-    static let commit = "fcb04d3b46fde69a6f73461a75567f94d613f0f9"
-    static var base: URL { URL(string: "https://github.com/dkaraush/tinyasr/raw/\(commit)/models/")! }
+    nonisolated static let commit = "fcb04d3b46fde69a6f73461a75567f94d613f0f9"
+    nonisolated static var base: URL { URL(string: "https://github.com/dkaraush/tinyasr/raw/\(commit)/models/")! }
 
-    static let catalog: [VoiceModelInfo] = [
+    nonisolated static let catalog: [VoiceModelInfo] = [
         VoiceModelInfo(id: "uz", title: "Oʻzbek (lotin · aralaş · kirill)", mb: 33),
         VoiceModelInfo(id: "en-ru-uk", title: "English · Русский · Українська", mb: 32),
         VoiceModelInfo(id: "tr-az", title: "Türkçe · Azərbaycan", mb: 30),
@@ -37,13 +37,13 @@ final class VoiceModels: ObservableObject {
         VoiceModelInfo(id: "pl-cs-sk", title: "Polski · Čeština · Slovenčina", mb: 30),
     ]
 
-    static var dir: URL {
+    nonisolated static var dir: URL {
         let u = Paths.support.appendingPathComponent("Voice", isDirectory: true)
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
         return u
     }
-    static var vadURL: URL { dir.appendingPathComponent("silero_vad.onnx") }
-    static func url(_ m: VoiceModelInfo) -> URL { dir.appendingPathComponent(m.file) }
+    nonisolated static var vadURL: URL { dir.appendingPathComponent("silero_vad.onnx") }
+    nonisolated static func url(_ m: VoiceModelInfo) -> URL { dir.appendingPathComponent(m.file) }
 
     @Published private(set) var downloaded: Set<String> = []
     @Published private(set) var progress: [String: Double] = [:]   // id → 0…1
