@@ -447,7 +447,7 @@ enum KeySim {
         let units = Array(text.utf16)
         var i = 0
         while i < units.count {
-            let chunk = Array(units[i..<min(i + 20, units.count)])
+            let chunk = Array(units[i..<min(i + 8, units.count)])
             i += chunk.count
             guard let down = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true),
                   let up = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: false) else { continue }
@@ -457,9 +457,9 @@ enum KeySim {
                 down.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: p.baseAddress)
                 up.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: p.baseAddress)
             }
-            down.post(tap: .cghidEventTap)
-            up.post(tap: .cghidEventTap)
-            usleep(1500)
+            down.post(tap: .cgSessionEventTap)
+            up.post(tap: .cgSessionEventTap)
+            usleep(6000)
         }
     }
 }
