@@ -64,6 +64,8 @@ final class VoiceEngine: ObservableObject {
     private var typedAnything = false
     private var running = false
     private var holdStart: Date?
+    /// Tugma bosib turilgan paytda yig'ilgan matn — qo'yib yuborilgach bir yo'la kiritiladi
+    private var pendingText = ""
 
     private init() {}
 
@@ -124,11 +126,21 @@ final class VoiceEngine: ObservableObject {
     func keyUp() {
         guard listening else { return }
         switch mode {
-        case .hold: finish()
+        case .hold: finishSoon()
         case .toggle:
             // Toggle rejimida ham uzoq bosib turilsa (> 0.6 s) — PTT kabi ishlaydi
-            if let s = holdStart, Date().timeIntervalSince(s) > 0.6 { finish() }
+            if let s = holdStart, Date().timeIntervalSince(s) > 0.6 { finishSoon() }
         }
+    }
+
+    /// Tugma qo'yib yuborilgach yana 0.6 s eshitamiz — oxirgi bo'g'in kesilmasin
+    private var finishWork: DispatchWorkItem?
+    private func finishSoon() {
+        guard listening, finishWork == nil else { return }
+        VoiceHUD.shared.finishing()
+        let w = DispatchWorkItem { Task { @MainActor in self.finishWork = nil; self.finish() } }
+        finishWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: w)
     }
 
     /// Qo'shimcha tugma: belgilangan matnni almashtirish (toggle rejimida yoziladi, matn tanlangani ustiga tushadi)
@@ -170,7 +182,7 @@ final class VoiceEngine: ObservableObject {
         let langs = langCode.isEmpty ? nil : langCode
         guard let s = ASRSession(models: models, langs: langs) else { return }
         session = s
-        partial = ""; committed = ""; seconds = 0; level = 0; typedAnything = false
+        partial = ""; committed = ""; seconds = 0; level = 0; typedAnything = false; pendingText = ""; finishWork?.cancel(); finishWork = nil
         currentLang = s.lang ?? ""
         started = Date()
         do { try startAudio() } catch {
@@ -193,8 +205,16 @@ final class VoiceEngine: ObservableObject {
         timer = t
     }
 
+    private func flushPending() {
+        guard !pendingText.isEmpty else { return }
+        let t = pendingText
+        pendingText = ""
+        if typeInto, Perms.accessibility { KeySim.typeUnicode(t) }
+    }
+
     func finish() {
         guard listening else { return }
+        finishWork?.cancel(); finishWork = nil
         stopAudio()
         listening = false
         AppController.shared.updateStatusIcon()
@@ -208,6 +228,7 @@ final class VoiceEngine: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.handle(ev)
+                self.flushPending()
                 self.partial = ""
                 if self.sounds { NSSound(named: "Pop")?.play() }
                 VoiceHUD.shared.hide(after: self.typedAnything ? 0.35 : 0.9, empty: !self.typedAnything)
@@ -223,6 +244,8 @@ final class VoiceEngine: ObservableObject {
 
     func cancel() {
         guard listening else { return }
+        finishWork?.cancel(); finishWork = nil
+        pendingText = ""
         stopAudio()
         listening = false
         AppController.shared.updateStatusIcon()
@@ -260,6 +283,8 @@ final class VoiceEngine: ObservableObject {
         committed += t
         typedAnything = true
         if typeInto {
+            // Tugma (ayniqsa ⌥/Fn) hali bosib turilgan bo'lsa — hozir yozmaymiz, ba'zi ilovalar harflarni tushirib yuboradi
+            if listening && mode == .hold && finishWork == nil { pendingText += t; return }
             if Perms.accessibility { KeySim.typeUnicode(t) }
             else if !UserDefaults.standard.bool(forKey: "voice.axWarned") {
                 UserDefaults.standard.set(true, forKey: "voice.axWarned")
