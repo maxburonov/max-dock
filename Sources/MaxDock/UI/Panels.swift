@@ -75,7 +75,8 @@ enum ScreenGeo {
 
     static func center(_ size: NSSize, on screen: NSScreen = mouseScreen) -> NSPoint {
         let f = screen.visibleFrame
-        return NSPoint(x: f.midX - size.width / 2, y: f.midY - size.height / 2)
+        // Panel ekrandan katta bo'lsa ham chap-pastki burchagi ekran ichida qoladi
+        return NSPoint(x: max(f.minX, f.midX - size.width / 2), y: max(f.minY, f.midY - size.height / 2))
     }
 }
 

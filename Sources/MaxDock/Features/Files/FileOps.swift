@@ -17,6 +17,22 @@ enum FSInfo {
     static func isWindowsFS(_ t: String) -> Bool { ["msdos", "exfat", "ntfs", "smbfs", "macfuse", "osxfuse", "ufsd_ntfs", "fusefs"].contains(t) || t.contains("ntfs") }
     static let fat32Limit: Int64 = 4 * 1024 * 1024 * 1024 - 1
 
+    /// Ikki yo'l aynan bitta fayl yoki papkani ko'rsatadimi (symlink, firmlink, harf kattaligi farqi orqali ham)
+    static func sameItem(_ a: URL, _ b: URL) -> Bool {
+        let keys: Set<URLResourceKey> = [.fileResourceIdentifierKey, .volumeIdentifierKey]
+        // Yangi URL — keshlangan resurs qiymatlari aralashmasin
+        guard let va = try? URL(fileURLWithPath: a.path).resourceValues(forKeys: keys),
+              let vb = try? URL(fileURLWithPath: b.path).resourceValues(forKeys: keys),
+              let ia = va.fileResourceIdentifier, let ib = vb.fileResourceIdentifier,
+              let wa = va.volumeIdentifier, let wb = vb.volumeIdentifier else { return false }
+        return ia.isEqual(ib) && wa.isEqual(wb)
+    }
+
+    /// Ikki papka yo'li bitta papkami
+    static func sameFolder(_ a: URL, _ b: URL) -> Bool {
+        a.standardizedFileURL == b.standardizedFileURL || sameItem(a, b)
+    }
+
     /// Windows qabul qilmaydigan nomlarni tuzatish
     static func windowsSafe(_ name: String) -> String {
         var n = String(name.map { "\\/:*?\"<>|".contains($0) ? "_" : $0 })
@@ -96,14 +112,14 @@ final class FileJob: ObservableObject, Identifiable {
     }
 
     var doneTitle: String {
-        let n = sources.count == 1 ? "“\(sources[0].lastPathComponent)”" : T("\(sources.count) ta element", "\(sources.count) items", "\(sources.count) объектов")
+        let n = sources.count == 1 ? "“\(sources[0].lastPathComponent)”" : ItemsText(sources.count)
         let d = "“\(DisplayNames.name(dest.path))”"
         return move ? T("\(n) → \(d) ga köçirildi", "Moved \(n) to \(d)", "\(n) перемещено в \(d)")
                     : T("\(n) → \(d) ga nusxalandi", "Copied \(n) to \(d)", "\(n) скопировано в \(d)")
     }
 
     var title: String {
-        let n = sources.count == 1 ? "“\(sources[0].lastPathComponent)”" : T("\(sources.count) ta element", "\(sources.count) items", "\(sources.count) объектов")
+        let n = sources.count == 1 ? "“\(sources[0].lastPathComponent)”" : ItemsText(sources.count)
         let d = "“\(DisplayNames.name(dest.path))”"
         return move ? T("\(n) → \(d) ga köçirilmoqda", "Moving \(n) to \(d)", "Перемещение \(n) в \(d)")
                     : T("\(n) → \(d) ga nusxalanmoqda", "Copying \(n) to \(d)", "Копирование \(n) в \(d)")
@@ -145,11 +161,12 @@ final class FileOps: ObservableObject {
     // MARK: Nusxalash / ko'chirish
 
     /// Yuqori darajadagi to'qnashuvlarni so'rab, keyin navbatga qo'yadi
-    func transfer(_ srcs: [URL], to dest: URL, move: Bool, window: NSWindow?) {
+    /// `started` — ish haqiqatan navbatga qo'yilganda chaqiriladi (bekor qilinsa yoki ko'chiradigan narsa bo'lmasa — yo'q)
+    func transfer(_ srcs: [URL], to dest: URL, move: Bool, window: NSWindow?, started: (() -> Void)? = nil) {
         func canon(_ u: URL) -> String { u.resolvingSymlinksInPath().standardizedFileURL.path.lowercased() }
         let destC = canon(dest)
         var list = srcs.filter { let s = canon($0); return s != destC && !destC.hasPrefix(s + "/") }
-        if move { list = list.filter { $0.deletingLastPathComponent().standardizedFileURL != dest.standardizedFileURL } }
+        if move { list = list.filter { !FSInfo.sameFolder($0.deletingLastPathComponent(), dest) } }
         guard !list.isEmpty else { return }
         let srcs = list
         let enqueue: (ConflictPlan) -> Void = { plan in
@@ -158,13 +175,19 @@ final class FileOps: ObservableObject {
             self.recount()
             JobsWindow.showIfBusy()
             self.pump()
+            started?()
         }
         // To'qnashuvlarni fonda tekshiramiz (sekin diskda oyna qotmasin)
         DispatchQueue.global(qos: .userInitiated).async {
             let fm = FileManager.default
             // Bir joyga nusxa — "nom 2"
-            let sameFolder = srcs.filter { $0.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL }
-            let conflicts = srcs.filter { !sameFolder.contains($0) && fm.fileExists(atPath: dest.appendingPathComponent($0.lastPathComponent).path) }
+            let sameFolder = srcs.filter { FSInfo.sameFolder($0.deletingLastPathComponent(), dest) }
+            // Ishchi Windows disklarida nomni tuzatadi — to'qnashuvni ham o'sha nom bilan tekshiramiz
+            let winFS = FSInfo.isWindowsFS(FSInfo.type(dest))
+            let conflicts = srcs.filter {
+                let n = winFS ? FSInfo.windowsSafe($0.lastPathComponent) : $0.lastPathComponent
+                return !sameFolder.contains($0) && fm.fileExists(atPath: dest.appendingPathComponent(n).path)
+            }
             DispatchQueue.main.async {
                 if conflicts.isEmpty { enqueue(ConflictPlan()); return }
                 ConflictSheet.ask(conflicts: conflicts, dest: dest, window: window) { plan in
@@ -215,10 +238,18 @@ final class FileOps: ObservableObject {
     func trash(_ urls: [URL]) {
         var u = UndoInfo()
         var failed: [URL] = []
+        var denied: [(URL, String)] = []
         for url in urls {
             var res: NSURL?
             do { try FileManager.default.trashItem(at: url, resultingItemURL: &res); if let r = res as URL? { u.trashed.append((url, r)) } }
-            catch { failed.append(url) }
+            catch {
+                // Allaqachon yo'q — xato emas
+                guard (try? url.checkResourceIsReachable()) == true else { continue }
+                let code = (error as NSError).code
+                if code == NSFileWriteNoPermissionError || code == NSFileReadNoPermissionError || code == NSFileWriteVolumeReadOnlyError {
+                    denied.append((url, Worker.reason(error)))
+                } else { failed.append(url) }
+            }
         }
         if !u.isEmpty {
             record(urls.count == 1 ? T("“\(urls[0].lastPathComponent)” Savatçaga", "Moved “\(urls[0].lastPathComponent)” to Trash", "«\(urls[0].lastPathComponent)» в Корзину")
@@ -231,7 +262,20 @@ final class FileOps: ObservableObject {
             a.informativeText = T("\(failed.count) ta element darhol öçirilsinmi? Buni qaytarib bölmaydi.", "Delete \(failed.count) items immediately? This can’t be undone.", "Удалить \(failed.count) объектов сразу? Это нельзя отменить.")
             a.addButton(withTitle: T("Öçiriş", "Delete", "Удалить")); a.addButton(withTitle: T("Bekor", "Cancel", "Отмена"))
             a.buttons.first?.hasDestructiveAction = true
-            if a.runModal() == .alertFirstButtonReturn { for f in failed { try? FileManager.default.removeItem(at: f) } }
+            if a.runModal() == .alertFirstButtonReturn {
+                for f in failed {
+                    do { try FileManager.default.removeItem(at: f) } catch { denied.append((f, Worker.reason(error))) }
+                }
+            }
+        }
+        if let first = denied.first {
+            // Ruxsat yo'q / qulflangan — "darhol o'chirish" taklif qilinmaydi, haqiqiy sabab ko'rsatiladi
+            let a = NSAlert()
+            a.alertStyle = .warning
+            a.messageText = T("Öçirib bölmadi: \(denied.count)", "Couldn’t delete: \(denied.count)", "Не удалось удалить: \(denied.count)")
+            a.informativeText = "“\(first.0.lastPathComponent)” — \(first.1)"
+            a.addButton(withTitle: "OK")
+            a.runModal()
         }
     }
 
@@ -241,9 +285,13 @@ final class FileOps: ObservableObject {
         for (a, b) in pairs where a != b {
             do {
                 if a.path.lowercased() == b.path.lowercased() {
-                    // Faqat harf kattaligi o'zgargan — vaqtinchalik nom orqali
+                    // Faqat harf kattaligi o'zgargan — vaqtinchalik nom orqali.
+                    // Harfni farqlaydigan diskda bunday nomli BOSHQA fayl bo'lishi mumkin.
+                    if FileManager.default.fileExists(atPath: b.path), !FSInfo.sameItem(a, b) { throw CocoaError(.fileWriteFileExists) }
                     let tmp = a.deletingLastPathComponent().appendingPathComponent(".mf-\(UUID().uuidString)")
-                    try FileManager.default.moveItem(at: a, to: tmp); try FileManager.default.moveItem(at: tmp, to: b)
+                    try FileManager.default.moveItem(at: a, to: tmp)
+                    do { try FileManager.default.moveItem(at: tmp, to: b) }
+                    catch { try? FileManager.default.moveItem(at: tmp, to: a); throw error }
                 } else { try FileManager.default.moveItem(at: a, to: b) }
                 u.moved.append((a, b))
             } catch { errs.append("\(a.lastPathComponent): \(error.localizedDescription)") }
@@ -263,10 +311,21 @@ final class FileOps: ObservableObject {
         history[i].undone = true
         undoQueue.async {
             let fm = FileManager.default
-            for m in u.moved.reversed() { try? fm.moveItem(at: m.to, to: m.from) }
-            for c in u.created { try? fm.trashItem(at: c, resultingItemURL: nil) }
-            for t in u.trashed.reversed() { try? fm.moveItem(at: t.trash, to: t.orig) }
-            DispatchQueue.main.async { Toast.show(T("Qaytarildi", "Undone", "Отменено"), self.history.first { $0.id == id }?.title, icon: "arrow.uturn.backward", color: Theme.blue) }
+            var failedN = 0
+            for m in u.moved.reversed() { do { try fm.moveItem(at: m.to, to: m.from) } catch { failedN += 1 } }
+            for c in u.created { do { try fm.trashItem(at: c, resultingItemURL: nil) } catch { failedN += 1 } }
+            for t in u.trashed.reversed() { do { try fm.moveItem(at: t.trash, to: t.orig) } catch { failedN += 1 } }
+            let bad = failedN
+            DispatchQueue.main.async {
+                let title = self.history.first { $0.id == id }?.title
+                if bad > 0 {
+                    Toast.show(T("Töliq qaytarib bölmadi", "Couldn’t fully undo", "Не удалось отменить полностью"),
+                               T("\(bad) ta elementni joyiga qaytarib bölmadi", "\(bad) item(s) couldn’t be restored", "Не восстановлено объектов: \(bad)"),
+                               icon: "exclamationmark.triangle.fill", color: Theme.amber)
+                } else {
+                    Toast.show(T("Qaytarildi", "Undone", "Отменено"), title, icon: "arrow.uturn.backward", color: Theme.blue)
+                }
+            }
         }
     }
 
@@ -313,7 +372,7 @@ private final class Worker {
         speedT = Date(); speedB = 0
         for s in srcs {
             guard !ctl.cancelled else { break }
-            let sameFolder = s.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL
+            let sameFolder = FSInfo.sameFolder(s.deletingLastPathComponent(), dest)
             var target = dest.appendingPathComponent(name(s.lastPathComponent))
             if sameFolder { target = FileOps.uniqueURL(target) }
             process(s, target, top: true)
@@ -370,7 +429,7 @@ private final class Worker {
         let p = min(1, Double(copied) / Double(total))
         var d = "\(Fmt.size(copied)) / \(Fmt.size(total))"
         if !force, speed > 64 * 1024 {
-            d += " · \(Fmt.size(Int64(speed)))/s"
+            d += " · \(Fmt.size(Int64(speed)))" + T("/s", "/s", "/с")
             let left = Double(max(0, total - copied)) / speed
             if left.isFinite, p < 0.995 { d += " · " + T("~\(Worker.duration(left)) qoldi", "~\(Worker.duration(left)) left", "осталось ~\(Worker.duration(left))") }
         }
@@ -390,7 +449,7 @@ private final class Worker {
         do { try fm.trashItem(at: u, resultingItemURL: &res); if let r = res as URL? { undo.trashed.append((u, r)) }; return true }
         catch {
             // Savatchasi yo'q disk (tarmoq va h.k.) — hech qachon o'chirib yubormaymiz
-            fail(u, T("Savatga solib bölmadi — mavjud fayl tegilmadi", "Couldn’t move the existing item to the Trash — left untouched", "Не удалось переместить существующий объект в Корзину — он не тронут"))
+            fail(u, T("Savatçaga solib bölmadi — mavjud fayl tegilmadi", "Couldn’t move the existing item to the Trash — left untouched", "Не удалось переместить существующий объект в Корзину — он не тронут"))
             return false
         }
     }
@@ -408,6 +467,9 @@ private final class Worker {
         let srcIsPackage = (try? src.resourceValues(forKeys: [.isPackageKey]).isPackage) ?? false
         var tDir: ObjCBool = false
         let exists = fm.fileExists(atPath: target.path, isDirectory: &tDir)
+        // Manba va manzil aynan bitta narsa (boshqa yo'l orqali) — hech narsaga tegmaymiz,
+        // aks holda "bir xil fayl" deb yagona nusxa o'chib ketardi.
+        if exists && FSInfo.sameItem(src, target) { return }
 
         if isDir.boolValue && !srcIsPackage {
             var t = target
@@ -430,7 +492,9 @@ private final class Worker {
             do { try fm.createDirectory(at: t, withIntermediateDirectories: false) } catch { fail(src, error.localizedDescription); return }
             undo.created.append(t)
             mergeInto(src, t, fresh: true)
-            if move && !ctl.cancelled && errors.allSatisfy({ !$0.url.path.hasPrefix(src.path) }) {
+            // Manba papka faqat haqiqatan bo'shab qolgandagina o'chiriladi (o'tkazib yuborilgan fayl yo'qolmasin)
+            if move && !ctl.cancelled && errors.allSatisfy({ !$0.url.path.hasPrefix(src.path) }),
+               (try? fm.contentsOfDirectory(atPath: src.path))?.isEmpty == true {
                 if (try? fm.removeItem(at: src)) != nil {
                     undo.created.removeAll { $0 == t }
                     undo.moved.append((src, t))
@@ -448,7 +512,9 @@ private final class Worker {
 
     /// Papka ichidagilarni birma-bir (xato bo'lsa ham davom)
     private func mergeInto(_ src: URL, _ t: URL, fresh: Bool = false) {
-        let kids = (try? fm.contentsOfDirectory(at: src, includingPropertiesForKeys: nil, options: [])) ?? []
+        let kids: [URL]
+        do { kids = try fm.contentsOfDirectory(at: src, includingPropertiesForKeys: nil, options: []) }
+        catch { fail(src, Worker.reason(error)); return }
         for k in kids {
             guard !ctl.cancelled else { return }
             let kt = t.appendingPathComponent(name(k.lastPathComponent))
@@ -496,7 +562,13 @@ private final class Worker {
                 try fm.moveItem(at: src, to: t); undo.moved.append((src, t))
             } else {
                 try fm.copyItem(at: src, to: t)
-                if move { try fm.removeItem(at: src); undo.moved.append((src, t)) } else { undo.created.append(t) }
+                if move {
+                    do { try fm.removeItem(at: src); undo.moved.append((src, t)) }
+                    catch {
+                        undo.created.append(t)
+                        fail(src, T("Nusxalandi, lekin asl faylni öçirib bölmadi", "Copied, but couldn’t remove the original", "Скопировано, но оригинал удалить не удалось"))
+                    }
+                } else { undo.created.append(t) }
             }
             doneCount += 1
         } catch {

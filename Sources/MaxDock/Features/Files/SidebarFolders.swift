@@ -38,7 +38,7 @@ final class SidebarFolders: ObservableObject {
     }
 
     func remove(_ u: URL) {
-        list.removeAll { $0.standardizedFileURL == u.standardizedFileURL }
+        list.removeAll { $0.standardizedFileURL.path == u.standardizedFileURL.path }
         save()
     }
 

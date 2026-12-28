@@ -90,10 +90,10 @@ enum Calc {
         }
 
         mutating func term() -> Double? {
-            guard var v = power() else { return nil }
+            guard var v = unary() else { return nil }
             while let c = peek(), c == "*" || c == "/" || c == "%" {
                 i += 1
-                guard let r = power() else { return nil }
+                guard let r = unary() else { return nil }
                 switch c {
                 case "*": v *= r
                 case "/": v /= r
@@ -104,19 +104,21 @@ enum Calc {
         }
 
         mutating func power() -> Double? {
-            guard let b = unary() else { return nil }
+            guard let b = atom() else { return nil }
             if peek() == "^" {
                 i += 1
-                guard let e = power() else { return nil }
+                // Daraja ko'rsatkichi manfiy bo'lishi mumkin (2^-1); o'ngdan chapga: 2^3^2 = 2^9
+                guard let e = unary() else { return nil }
                 return pow(b, e)
             }
             return b
         }
 
+        /// Unar minus darajadan pastroq: -2^2 = -4 (matematikadagidek)
         mutating func unary() -> Double? {
             if peek() == "-" { i += 1; return unary().map { -$0 } }
             if peek() == "+" { i += 1; return unary() }
-            return atom()
+            return power()
         }
 
         mutating func atom() -> Double? {
@@ -149,6 +151,7 @@ enum Calc {
 enum Currency {
     private static var rates: [String: Double] = loadCached()
     private static var fetching = false
+    private static var lastAttempt = 0.0
 
     private static func loadCached() -> [String: Double] {
         (UserDefaults.standard.dictionary(forKey: "cur.rates") as? [String: Double]) ?? [:]
@@ -156,12 +159,17 @@ enum Currency {
 
     static func refreshIfNeeded() {
         let last = UserDefaults.standard.double(forKey: "cur.date")
-        guard !fetching, Date().timeIntervalSince1970 - last > 6 * 3600 else { return }
+        let now = Date().timeIntervalSince1970
+        // Internet yo'q paytda har ochishda qayta so'ramaymiz — 10 daqiqa tanaffus
+        guard !fetching, now - last > 6 * 3600, now - lastAttempt > 600,
+              let url = URL(string: "https://cbu.uz/uz/arkhiv-kursov-valyut/json/") else { return }
         fetching = true
+        lastAttempt = now
+        let req = URLRequest(url: url, timeoutInterval: 10)
         Task {
             defer { fetching = false }
-            guard let url = URL(string: "https://cbu.uz/uz/arkhiv-kursov-valyut/json/"),
-                  let (data, _) = try? await URLSession.shared.data(from: url),
+            guard let (data, resp) = try? await URLSession.shared.data(for: req),
+                  (resp as? HTTPURLResponse)?.statusCode == 200,
                   let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return }
             var r: [String: Double] = ["UZS": 1]
             for x in arr {
@@ -185,6 +193,22 @@ enum Currency {
         "jpy": "JPY", "krw": "KRW",
     ]
 
+    /// "1 000 000", "1,000.50", "1.000.000", "12,5" — guruhlash belgilarini tashlab, sonni o'qiydi
+    static func number(_ raw: String) -> Double? {
+        var t = String(raw.filter { !$0.isWhitespace })   // uzilmas bo'sh joy ham
+        let commas = t.filter { $0 == "," }.count, dots = t.filter { $0 == "." }.count
+        if commas > 0 && dots > 0 {
+            // Oxirgi kelgani — kasr belgisi, ikkinchisi — guruhlash
+            let dec: Character = (t.lastIndex(of: ",") ?? t.startIndex) > (t.lastIndex(of: ".") ?? t.startIndex) ? "," : "."
+            t = String(t.filter { $0 == dec || $0.isNumber }).replacingOccurrences(of: String(dec), with: ".")
+        } else if commas > 1 || dots > 1 {
+            t = String(t.filter { $0.isNumber })
+        } else {
+            t = t.replacingOccurrences(of: ",", with: ".")
+        }
+        return Double(t)
+    }
+
     /// "100 usd", "100$", "5000 rub to usd", "1 000 000 so'm"
     static func convert(_ q: String) -> String? {
         let s = q.lowercased().trimmingCharacters(in: .whitespaces)
@@ -192,10 +216,14 @@ enum Currency {
         guard let re = try? NSRegularExpression(pattern: pattern),
               let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)), m.numberOfRanges >= 3,
               let r1 = Range(m.range(at: 1), in: s), let r2 = Range(m.range(at: 2), in: s) else { return nil }
-        let numStr = s[r1].replacingOccurrences(of: " ", with: "").replacingOccurrences(of: ",", with: ".")
-        guard let amount = Double(numStr), let from = aliases[String(s[r2])] else { return nil }
+        func code(_ t: String) -> String? { aliases[t] ?? (rates[t.uppercased()] != nil ? t.uppercased() : nil) }
+        guard let amount = number(String(s[r1])), let from = code(String(s[r2])) else { return nil }
         var to = from == "UZS" ? "USD" : "UZS"
-        if m.numberOfRanges >= 4, let r3 = Range(m.range(at: 3), in: s), let t = aliases[String(s[r3])] { to = t }
+        if m.numberOfRanges >= 4, let r3 = Range(m.range(at: 3), in: s) {
+            // Noma'lum valyuta so'ralsa — jimgina so'mga o'girib, noto'g'ri javob ko'rsatmaymiz
+            guard let t = code(String(s[r3])) else { return nil }
+            to = t
+        }
         guard let rf = rates[from], let rt = rates[to], rt > 0 else {
             refreshIfNeeded()
             return nil
@@ -332,8 +360,11 @@ final class LauncherModel: ObservableObject {
         guard q == query.trimmingCharacters(in: .whitespaces), !files.isEmpty else { return }
         var r = results
         let webIdx = r.lastIndex(where: { if case .web = $0.kind { return true } else { return false } }) ?? r.count
+        // Kech kelgan fayllar tanlovni surib yubormasin: Enter foydalanuvchi ko'rib turgan qatorni ochishi kerak
+        let selID = r.indices.contains(selected) ? r[selected].id : nil
         r.insert(contentsOf: files, at: webIdx)
         results = r
+        if let selID, let i = r.firstIndex(where: { $0.id == selID }) { selected = i }
     }
 
     private func stopFileQuery() {
@@ -409,9 +440,9 @@ final class LauncherController {
             model.run(r, reveal: e.modifierFlags.contains(.command))
             return true
         default:
-            if e.modifierFlags.contains(.command), let ch = e.charactersIgnoringModifiers, let d = Int(ch), (1...9).contains(d),
-               model.results.indices.contains(d - 1) {
-                let r = model.results[d - 1]
+            if e.modifierFlags.contains(.command), let d = ClipboardPanelController.digitKeys.firstIndex(of: Int(e.keyCode)),
+               model.results.indices.contains(d) {
+                let r = model.results[d]
                 close()
                 model.run(r)
                 return true
@@ -437,21 +468,28 @@ struct LauncherView: View {
                     TextField(T("Ilova, fayl, 25*4, 100 usd…", "Apps, files, 25*4, 100 usd…", "Приложения, файлы, 25*4, 100 usd…"),
                               text: $model.query)
                         .textFieldStyle(.plain).font(.system(size: 23, weight: .regular)).focused($focused)
-                    Kbd(text: HK.launcher.key?.display ?? "")
+                    if let k = HK.launcher.key?.display { Kbd(text: k) }
                 }
                 .padding(.horizontal, 22).frame(height: 68)
                 if !model.results.isEmpty {
                     Rectangle().fill(Theme.stroke).frame(height: 0.5).padding(.horizontal, 14)
-                    ScrollView {
-                        VStack(spacing: 2) {
-                            ForEach(Array(model.results.enumerated()), id: \.element.id) { i, r in
-                                LaunchRow(r: r, index: i, selected: i == model.selected)
-                                    .onTapGesture {
-                                        LauncherController.shared.close()
-                                        model.run(r)
-                                    }
-                            }
-                        }.padding(10)
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(spacing: 2) {
+                                ForEach(Array(model.results.enumerated()), id: \.element.id) { i, r in
+                                    LaunchRow(r: r, index: i, selected: i == model.selected)
+                                        .id(r.id)
+                                        .onTapGesture {
+                                            LauncherController.shared.close()
+                                            model.run(r)
+                                        }
+                                }
+                            }.padding(10)
+                        }
+                        // ↓/↑ bilan tanlangan qator doim ko'rinib turadi
+                        .onChange(of: model.selected) { i in
+                            if model.results.indices.contains(i) { proxy.scrollTo(model.results[i].id) }
+                        }
                     }
                 }
             }
@@ -493,7 +531,7 @@ struct LaunchRow: View {
         case .currency:
             Badge(icon: "banknote", color: Theme.green, size: 34)
         case .command:
-            Badge(icon: "bolt.fill", color: Theme.yellow, size: 34)
+            Badge(icon: "bolt.fill", color: Theme.orange, size: 34)
         case .web:
             Badge(icon: "globe", color: Theme.blue, size: 34)
         }

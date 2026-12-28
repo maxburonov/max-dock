@@ -157,7 +157,8 @@ enum CA {
             guard isSettable(id, v) else { continue }
             var cur: Float32 = 0
             var size = UInt32(MemoryLayout<Float32>.size)
-            let key = "mic.vol.\(id).\(el)"
+            // Qurilma ID'si har ulanishda o'zgaradi — doimiy UID bo'yicha eslab qolamiz
+            let key = "mic.vol.\(deviceUID(id) ?? "\(id)").\(el)"
             if mute {
                 if AudioObjectGetPropertyData(id, &v, 0, nil, &size, &cur) == noErr, cur > 0.001 {
                     UserDefaults.standard.set(Double(cur), forKey: key)
@@ -165,11 +166,19 @@ enum CA {
                 var z: Float32 = 0
                 ok = AudioObjectSetPropertyData(id, &v, 0, nil, size, &z) == noErr || ok
             } else {
-                var restore = Float32(UserDefaults.standard.object(forKey: key) as? Double ?? 0.8)
+                var restore = Float32((UserDefaults.standard.object(forKey: key) ?? UserDefaults.standard.object(forKey: "mic.vol.\(id).\(el)")) as? Double ?? 0.8)
                 ok = AudioObjectSetPropertyData(id, &v, 0, nil, size, &restore) == noErr || ok
             }
         }
         return ok
+    }
+
+    static func deviceUID(_ id: AudioDeviceID) -> String? {
+        var a = addr(kAudioDevicePropertyDeviceUID)
+        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        var ref: Unmanaged<CFString>?
+        guard AudioObjectGetPropertyData(id, &a, 0, nil, &size, &ref) == noErr, let r = ref else { return nil }
+        return r.takeRetainedValue() as String
     }
 
     static func inputVolumeZero(_ id: AudioDeviceID) -> Bool {
@@ -227,7 +236,12 @@ final class AudioModel: ObservableObject {
 
     func setOutput(_ d: AudioDevice) { CA.setDefault(d.id, input: false); refresh() }
     func setInput(_ d: AudioDevice) { CA.setDefault(d.id, input: true); refresh() }
-    func setRate(_ r: Double) { CA.setSampleRate(output, r); refresh() }
+    func setRate(_ r: Double) {
+        CA.setSampleRate(output, r)
+        refresh()
+        // Qurilma chastotani biroz kechikib almashtiradi — haqiqiy qiymatni qayta o'qiymiz
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Task { @MainActor in AudioModel.shared.refresh() } }
+    }
 
     func toggleMic() { refresh(); setMic(muted: !micMuted) }
 
@@ -278,7 +292,11 @@ final class AwakeModel: ObservableObject {
         let type = (allowDisplaySleep ? kIOPMAssertionTypePreventUserIdleSystemSleep : kIOPMAssertionTypePreventUserIdleDisplaySleep) as CFString
         var id: IOPMAssertionID = 0
         let r = IOPMAssertionCreateWithName(type, IOPMAssertionLevel(kIOPMAssertionLevelOn), "Max Dock — uyg'oq rejim" as CFString, &id)
-        guard r == kIOReturnSuccess else { return }
+        guard r == kIOReturnSuccess else {
+            // Yoqib bo'lmadi — "yoniq" bo'lib ko'rinib qolmasin
+            stop()
+            return
+        }
         assertion = id
         on = true
         self.until = until

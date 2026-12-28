@@ -26,6 +26,7 @@ struct ToolButton: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .help(help)
+        .accessibilityLabel(help)
         .onHover { hover = $0 }
     }
 }
@@ -35,6 +36,8 @@ struct ToolButton: View {
 struct FinderRoot: View {
     @ObservedObject var st = FinderState.shared
     @ObservedObject var vols = Volumes.shared
+    @AppStorage("lang") private var lang = Lang.systemDefault.rawValue
+    @AppStorage("langAuto") private var langAuto = false
 
     var body: some View {
         ZStack {
@@ -50,6 +53,8 @@ struct FinderRoot: View {
         }
         .background(Color(nsColor: .windowBackgroundColor))
         .ignoresSafeArea()
+        // Til almashtirilsa ochiq oyna ham darhol yangi tilga o'tadi
+        .id(lang + (langAuto ? "a" : ""))
     }
 }
 
@@ -153,9 +158,9 @@ struct SidebarView: View {
                         .onDrop(of: [UTType.fileURL], isTargeted: nil) { p in st.dropProviders(p, to: v.url); return true }
                 }
                 header(T("Aqlli papkalar", "Smart Folders", "Умные папки"))
-                SideRow(icon: "clock", title: T("Oxirgi 7 kun", "Last 7 days", "Последние 7 дней"), selected: false) { st.togglePalette("last 7 days") }
-                SideRow(icon: "waveform", title: T("Audio fayllar", "Audio files", "Аудиофайлы"), selected: false) { st.togglePalette("audio last 30 days") }
-                SideRow(icon: "externaldrive.badge.plus", title: T("Katta fayllar", "Big files", "Большие файлы"), selected: false) { st.togglePalette("bigger than 500 MB") }
+                SideRow(icon: "clock", title: T("Oxirgi 7 kun", "Last 7 days", "Последние 7 дней"), selected: false) { st.togglePalette(T("oxirgi 7 kun", "last 7 days", "последние 7 дней")) }
+                SideRow(icon: "waveform", title: T("Audio (30 kun)", "Audio (30 days)", "Аудио (30 дней)"), selected: false) { st.togglePalette(T("audio oxirgi 30 kun", "audio last 30 days", "audio последние 30 дней")) }
+                SideRow(icon: "externaldrive.badge.plus", title: T("Katta fayllar", "Big files", "Большие файлы"), selected: false) { st.togglePalette(T("katta 500 mb", "bigger than 500 MB", "больше 500 мб")) }
                 header(T("Yorliqlar", "Tags", "Теги"))
                 ForEach(FinderTag.names, id: \.self) { n in
                     TagRow(name: n) { st.togglePalette("tag:\(n)") }
@@ -240,7 +245,7 @@ struct VolumeRow: View {
             }
             Spacer(minLength: 0)
             if v.isEjectable {
-                Button(action: eject) { Image(systemName: "eject.fill").font(.system(size: 10)).foregroundColor(.secondary) }
+                Button(action: eject) { Image(systemName: "eject.fill").font(.system(size: 10)).foregroundColor(.secondary).frame(width: 20, height: 20).contentShape(Rectangle()) }
                     .buttonStyle(.plain).help(T("Çiqariş", "Eject", "Извлечь"))
             }
         }
@@ -312,8 +317,9 @@ struct TabChip: View {
         HStack(spacing: 6) {
             Image(systemName: "folder").font(.system(size: 11)).foregroundColor(.secondary)
             Text(tab.active.location.title).font(.system(size: 12)).lineLimit(1).frame(maxWidth: 150, alignment: .leading)
-            Button(action: close) { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundColor(.secondary) }
+            Button(action: close) { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundColor(.secondary).frame(width: 18, height: 18).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
+                .help(T("Tabni yopiş ⌘W", "Close tab ⌘W", "Закрыть вкладку ⌘W"))
         }
         .padding(.horizontal, 10).frame(height: 24)
         .background(RoundedRectangle(cornerRadius: 6).fill(selected ? Color.primary.opacity(0.12) : Color.clear))
@@ -358,8 +364,12 @@ struct PaneView: View {
                 if let e = pane.error {
                     Text(e).font(.system(size: 13)).foregroundColor(.secondary).multilineTextAlignment(.center).padding(30)
                         .background(Color(nsColor: .controlBackgroundColor))
-                } else if pane.items.isEmpty && !pane.loading {
-                    Text(T("Bu yerda heç narsa yöq", "Nothing here", "Здесь ничего нет")).font(.system(size: 13)).foregroundColor(.secondary)
+                } else if pane.loading && pane.items.isEmpty {
+                    ProgressView().controlSize(.small).allowsHitTesting(false)
+                } else if pane.shown.isEmpty && !pane.loading {
+                    Text(pane.items.isEmpty ? T("Bu yerda heç narsa yöq", "Nothing here", "Здесь ничего нет")
+                                            : T("Filtrga mos narsa yöq", "No matches for the filter", "Нет совпадений с фильтром"))
+                        .font(.system(size: 13)).foregroundColor(.secondary)
                         .allowsHitTesting(false)
                 }
             }
@@ -384,8 +394,8 @@ struct PathBar: View {
                 TextField(T("Yöl yoki \\\\server\\papka", "Path or \\\\server\\folder", "Путь или \\\\server\\папка"), text: $text)
                     .textFieldStyle(.roundedBorder)
                     .focused($focus)
-                    .onSubmit { st.pathEditing = nil; st.goTyped(text, in: pane) }
-                    .onExitCommand { st.pathEditing = nil }
+                    .onSubmit { st.pathEditing = nil; st.goTyped(text, in: pane); DispatchQueue.main.async { TableRegistry.focus(pane) } }
+                    .onExitCommand { st.pathEditing = nil; DispatchQueue.main.async { TableRegistry.focus(pane) } }
                     .onAppear { text = pane.location.folderURL?.path ?? ""; focus = true }
             } else {
                 crumbs
@@ -400,6 +410,8 @@ struct PathBar: View {
                 }
                 .padding(.horizontal, 7).frame(height: 22)
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.07)))
+                // Filtr maydoniga bosilganda shu panel faol bo'lsin (aks holda tugmalar boshqa panelga ketardi)
+                .simultaneousGesture(TapGesture().onEnded { activate() })
             }
         }
         .padding(.horizontal, 10).frame(height: 34)
@@ -449,12 +461,12 @@ struct StatusBar: View {
                 Button { JobsWindow.show() } label: {
                     HStack(spacing: 5) {
                         ProgressView().controlSize(.small).scaleEffect(0.6).frame(width: 12, height: 12)
-                        Text(T("Nusxalanmoqda…", "Copying…", "Копирование…")).font(.system(size: 11))
+                        Text(T("Fayl amallari…", "File operations…", "Операции с файлами…")).font(.system(size: 11))
                     }
                 }.buttonStyle(.plain).foregroundColor(.accentColor)
             }
             if let u = pane.location.folderURL, let v = vols.volume(of: u), v.total > 0 {
-                Text(T("\(Fmt.size(v.free)) böş", "\(Fmt.size(v.free)) available", "свободно \(Fmt.size(v.free))"))
+                Text(T("\(Fmt.size(v.free)) böş", "\(Fmt.size(v.free)) free", "свободно \(Fmt.size(v.free))"))
                     .font(.system(size: 11)).foregroundColor(.secondary)
             }
             if let last = ops.history.first(where: { !$0.undone }) {
@@ -470,7 +482,7 @@ struct StatusBar: View {
 
     private func summary(_ pane: PaneModel, _ sel: [FileItem]) -> String {
         let n = pane.shown.count
-        if sel.isEmpty { return T("\(n) ta element", "\(n) items", "\(n) объектов") }
+        if sel.isEmpty { return ItemsText(n) }
         let total = sel.reduce(Int64(0)) { $0 + ($1.isDir ? (FolderSizes.shared.size($1.url) ?? 0) : ($1.size ?? 0)) }
         return T("\(sel.count) / \(n) tanlandi · \(Fmt.size(total))", "\(sel.count) of \(n) selected · \(Fmt.size(total))", "выбрано \(sel.count) из \(n) · \(Fmt.size(total))")
     }
@@ -507,7 +519,7 @@ struct PreviewPanel: View {
                 } else {
                     Image(systemName: "folder").font(.system(size: 44)).foregroundColor(.secondary).padding(.top, 40)
                     Text(pane.location.title).font(.system(size: 13, weight: .semibold))
-                    Text(T("\(pane.items.count) ta element", "\(pane.items.count) items", "\(pane.items.count) объектов")).font(.system(size: 12)).foregroundColor(.secondary)
+                    Text(ItemsText(pane.shown.count)).font(.system(size: 12)).foregroundColor(.secondary)
                 }
             }
             .padding(14)
@@ -541,7 +553,7 @@ struct PreviewPanel: View {
 
     private func row(_ k: String, _ v: String) -> some View {
         HStack(alignment: .top) {
-            Text(k).font(.system(size: 11)).foregroundColor(.secondary).frame(width: 74, alignment: .leading)
+            Text(k).font(.system(size: 11)).foregroundColor(.secondary).frame(width: 92, alignment: .leading)
             Text(v).font(.system(size: 11)).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 4)
@@ -587,14 +599,14 @@ enum FinderPreview {
         }
         if isDir {
             let n = (try? FileManager.default.contentsOfDirectory(atPath: url.path).count) ?? 0
-            out.append((T("Içida", "Contains", "Содержит"), T("\(n) ta element", "\(n) items", "\(n) объектов")))
+            out.append((T("Içida", "Contains", "Содержит"), ItemsText(n)))
             return out
         }
         if let t = UTType(filenameExtension: url.pathExtension) {
             if t.conforms(to: .image), let src = CGImageSourceCreateWithURL(url as CFURL, nil),
                let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
                let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int {
-                out.append((T("Ölçam", "Dimensions", "Размер"), "\(w) × \(h)"))
+                out.append((T("Ölçam", "Dimensions", "Разрешение"), "\(w) × \(h)"))
             } else if t.conforms(to: .audiovisualContent) {
                 let asset = AVURLAsset(url: url)
                 if let d = try? await asset.load(.duration), d.isNumeric {

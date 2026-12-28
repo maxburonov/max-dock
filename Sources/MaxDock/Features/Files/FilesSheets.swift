@@ -82,7 +82,7 @@ struct ConflictSheet: View {
         }
         var win: NSWindow?
         let v = ConflictSheet(conflicts: conflicts, dest: dest, folderCount: folders, fileCount: files, identical: same) { plan in
-            SheetHost.close(win); done(plan)
+            SheetHost.close(win); win = nil; done(plan)
         }
         win = SheetHost.present(v, on: window, size: CGSize(width: 520, height: folders > 0 && files > 0 ? 560 : 380))
     }
@@ -112,7 +112,7 @@ struct ConflictSheet: View {
             if folderCount > 0 {
                 Text(T("Papkalar", "Folders", "Папки")).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 RadioRow(on: plan.folders == .merge, title: T("Birlaştiriş", "Merge", "Объединить"),
-                         sub: T("Yangi fayllar qöşiladi, eskilari yangilanadi, hеç narsa öçmaydi.", "New files are added, older ones updated — nothing is deleted.", "Новые файлы добавятся, старые обновятся — ничего не удалится."),
+                         sub: T("Yangi fayllar qöşiladi, eskilari yangilanadi, heç narsa öçmaydi.", "New files are added, older ones updated — nothing is deleted.", "Новые файлы добавятся, старые обновятся — ничего не удалится."),
                          badge: T("Tavsiya", "Recommended", "Рекомендуется")) { plan.folders = .merge }
                 RadioRow(on: plan.folders == .replace, title: T("Almaştiriş", "Replace", "Заменить"),
                          sub: T("Eski papka avval Savatçaga ketadi — qaytarsa böladi.", "The old folder goes to the Trash first, so you can get it back.", "Старая папка сначала уйдёт в Корзину.")) { plan.folders = .replace }
@@ -139,6 +139,7 @@ struct ConflictSheet: View {
             }
         }
         .padding(20)
+        .frame(width: 520)
     }
 }
 
@@ -175,12 +176,14 @@ struct CopyJobRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(job.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
                 ProgressView(value: job.progress).progressViewStyle(.linear)
-                Text(job.state == .waiting ? T("Navbatda", "Waiting", "В очереди") : job.state == .done ? T("Tayyor", "Done", "Готово") : job.state == .cancelled ? T("Bekor qilindi", "Cancelled", "Отменено") : (job.paused ? T("Töxtatildi", "Paused", "Пауза") : job.detail))
-                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                Text(job.state == .waiting ? T("Navbatda", "Waiting", "В очереди") : job.state == .done ? T("Tayyor", "Done", "Готово") : job.state == .cancelled ? T("Bekor qilindi", "Cancelled", "Отменено") : (job.paused ? T("Töxtatildi", "Paused", "Пауза") : (job.detail.isEmpty ? T("Tayyorlanmoqda…", "Preparing…", "Подготовка…") : job.detail)))
+                    .font(.system(size: 11.5)).monospacedDigit().foregroundStyle(.secondary)
             }
             if job.state == .running || job.state == .waiting {
                 Button { job.paused.toggle() } label: { Image(systemName: job.paused ? "play.circle.fill" : "pause.circle.fill").font(.system(size: 18)) }.buttonStyle(.plain).foregroundStyle(.secondary)
+                    .help(job.paused ? T("Davom ettiriş", "Resume", "Продолжить") : T("Töxtatib turiş", "Pause", "Пауза"))
                 Button { FileOps.shared.cancel(job) } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 18)) }.buttonStyle(.plain).foregroundStyle(.secondary)
+                    .help(T("Bekor qiliş", "Cancel", "Отменить"))
             } else if job.state == .cancelled {
                 Image(systemName: "xmark").foregroundStyle(.secondary)
             } else {
@@ -204,7 +207,6 @@ enum JobsWindow {
     static func show() {
         if win == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 160), styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            w.title = T("Nusxalaş", "Copy", "Копирование")
             w.isReleasedWhenClosed = false
             let hc = NSHostingController(rootView: JobsView().langDirection())
             hc.sizingOptions = .preferredContentSize
@@ -212,6 +214,8 @@ enum JobsWindow {
             w.center()
             win = w
         }
+        // Til o'zgargan bo'lishi mumkin — sarlavha har safar yangilanadi
+        win?.title = T("Fayl amallari", "File Operations", "Операции с файлами")
         win?.orderFront(nil)
     }
     static func hide() { win?.orderOut(nil) }
@@ -270,7 +274,7 @@ struct ReportView: View {
 enum ReportWindow {
     static func show(_ job: FileJob) {
         var w: NSWindow?
-        w = SheetHost.present(ReportView(job: job) { SheetHost.close(w) }, on: nil, size: CGSize(width: 540, height: job.errors.isEmpty ? 170 : 380),
+        w = SheetHost.present(ReportView(job: job) { SheetHost.close(w); w = nil }, on: nil, size: CGSize(width: 540, height: job.errors.isEmpty ? 170 : 380),
                               title: T("Natija", "Copy Finished", "Итог"))
     }
 }
@@ -308,11 +312,11 @@ enum HistoryWindow {
     static func show() {
         if win == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 420), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-            w.title = T("Amallar tarixi", "History", "История действий")
             w.isReleasedWhenClosed = false
             w.contentViewController = NSHostingController(rootView: HistoryView().langDirection())
             w.center(); win = w
         }
+        win?.title = T("Amallar tarixi", "Action History", "История действий")
         win?.makeKeyAndOrderFront(nil)
     }
 }

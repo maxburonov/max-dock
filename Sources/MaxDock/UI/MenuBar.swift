@@ -45,9 +45,9 @@ struct MenuBarView: View {
             if Module.launcher.isOn { tile(.launcher, Module.launcher.title, HK.launcher.key?.display) { LauncherController.shared.show() } }
             if Module.converter.isOn { tile(.converter, Module.converter.title, HK.convert.key?.display) { ConverterWindow.show(files: []) } }
             if Module.voice.isOn {
-                tile(.voice, "Max Ovoz", voice.listening ? T("yozmoqda…", "listening…", "слушает…") : (HK.voice.key?.display ?? "")) { VoiceEngine.shared.toggle() }
+                tile(.voice, "Max Ovoz", voice.listening ? T("eşitmoqda…", "listening…", "слушает…") : HK.voice.key?.display) { VoiceEngine.shared.toggle() }
             }
-            if Module.altTab.isOn { tile(.altTab, "Alt-Tab", HK.altTab.key?.display) { AltTabController.shared.step(1) } }
+            if Module.altTab.isOn { tile(.altTab, "Alt-Tab", HK.altTab.key?.display) { AltTabController.shared.step(1, sticky: true) } }
         }
     }
 
@@ -84,19 +84,19 @@ struct MenuBarView: View {
                         }
                     } label: {
                         Text((audio.outputs.first { $0.id == audio.output }?.name ?? "—") + " · " + AudioModel.rateText(audio.rate))
-                            .font(.system(size: 13, weight: .medium)).lineLimit(1)
-                    }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                            .font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                    }.menuStyle(.borderlessButton).menuIndicator(.hidden)
                 }
                 row(T("Kiriş", "Input", "Вход")) {
                     Menu {
                         ForEach(audio.inputs) { d in Button((d.id == audio.input ? "✓ " : "") + d.name) { audio.setInput(d) } }
                     } label: {
-                        Text(audio.inputs.first { $0.id == audio.input }?.name ?? "—").font(.system(size: 13, weight: .medium)).lineLimit(1)
-                    }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                        Text(audio.inputs.first { $0.id == audio.input }?.name ?? "—").font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                    }.menuStyle(.borderlessButton).menuIndicator(.hidden)
                 }
                 row(T("Mikrofon", "Microphone", "Микрофон")) {
                     Button { audio.toggleMic() } label: {
-                        Text((audio.micMuted ? T("Öçiq", "Muted", "Выкл") : T("Yoqiq", "On", "Вкл")) + " " + (HK.mic.key?.display ?? ""))
+                        Text((audio.micMuted ? T("Öçiq", "Muted", "Выкл") : T("Yoqiq", "On", "Вкл")) + (HK.mic.key.map { " " + $0.display } ?? ""))
                             .font(.system(size: 11, weight: .medium))
                             .padding(.horizontal, 10).padding(.vertical, 4)
                             .background(Capsule().fill(audio.micMuted ? Theme.coral.opacity(0.18) : Theme.green.opacity(0.18)))
@@ -160,6 +160,8 @@ struct MenuBarView: View {
             Button(T("Hozir", "Now", "Сейчас")) { tidy.run(manual: true) }.buttonStyle(GhostButtonStyle())
             if !tidy.lastBatch.isEmpty {
                 Button { tidy.undo(nil) } label: { Image(systemName: "arrow.uturn.backward") }.buttonStyle(GhostButtonStyle())
+                    .help(T("Oxirgi tartiblaşni qaytariş", "Undo the last tidy", "Отменить последнюю раскладку"))
+                    .accessibilityLabel(T("Qaytariş", "Undo", "Отменить"))
             }
         }
         .onAppear { tidy.refreshPending() }
@@ -167,11 +169,13 @@ struct MenuBarView: View {
 
     var footer: some View {
         HStack {
-            Text("\(UpdateConfig.currentVersion) · " + (updater.isAvailable ? T("yangilaniş bor", "update available", "есть обновление") : T("yangilaniş yöq", "up to date", "обновлений нет")))
+            // "Yangilanish yo'q" faqat haqiqatan tekshirilgan bo'lsa yoziladi
+            Text(UpdateConfig.currentVersion + (updater.isAvailable ? " · " + T("yangilaniş bor", "update available", "есть обновление")
+                                                : updater.state == .upToDate ? " · " + T("eng yangi versiya", "up to date", "последняя версия") : ""))
                 .font(.system(size: 11)).foregroundStyle(updater.isAvailable ? Theme.accent : Theme.muted)
                 .onTapGesture { if updater.isAvailable { close(); SettingsWindow.show(.general) } }
             Spacer()
-            Button(T("Çiqiş ⌘Q", "Quit ⌘Q", "Выход ⌘Q")) { NSApp.terminate(nil) }
+            Button(T("Yopiş ⌘Q", "Quit ⌘Q", "Завершить ⌘Q")) { NSApp.terminate(nil) }
                 .buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(Theme.muted)
         }.padding(.top, 2)
     }

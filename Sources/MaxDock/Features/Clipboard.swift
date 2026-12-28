@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CryptoKit
 
 // MARK: - Bufer tarixi
 
@@ -69,6 +70,15 @@ final class ClipboardStore: ObservableObject {
     private var lastChange = NSPasteboard.general.changeCount
     private var timer: Timer?
     private var saveWork: DispatchWorkItem?
+    /// Yozuvlar ketma-ket: eski nusxa yangisining ustiga yozilib qolmaydi
+    private static let saveQueue = DispatchQueue(label: "uz.max.dock.clipboard.save", qos: .utility)
+
+    /// Ishga tushishlar orasida o'zgarmaydigan xesh (Data.hashValue har safar boshqacha chiqadi)
+    static func stableHash(_ d: Data) -> Int {
+        var v: UInt64 = 0
+        for b in SHA256.hash(data: d).prefix(8) { v = v << 8 | UInt64(b) }
+        return Int(truncatingIfNeeded: v)
+    }
 
     nonisolated static var imagesDir: URL {
         let u = Paths.support.appendingPathComponent("Clipboard", isDirectory: true)
@@ -119,14 +129,15 @@ final class ClipboardStore: ObservableObject {
         "com.bitwarden.desktop", "com.lastpass.LastPass", "org.keepassxc.keepassxc", "com.dashlane.dashlanephonefinal",
     ]
 
-    /// Joriy bufer tarkibini tarixga qo'shadi.
-    func capture() {
+    /// Joriy bufer tarkibini tarixga qo'shadi. true — haqiqatan qo'shildi.
+    @discardableResult
+    func capture() -> Bool {
         let pb = NSPasteboard.general
         let types = Set((pb.types ?? []).map(\.rawValue))
-        if !types.isDisjoint(with: ClipboardStore.secretTypes) { return }
+        if !types.isDisjoint(with: ClipboardStore.secretTypes) { return false }
         let front = NSWorkspace.shared.frontmostApplication
-        if let id = front?.bundleIdentifier, ClipboardStore.passwordApps.contains(id) { return }
-        if front?.bundleIdentifier == Bundle.main.bundleIdentifier { return }
+        if let id = front?.bundleIdentifier, ClipboardStore.passwordApps.contains(id) { return false }
+        if front?.bundleIdentifier == Bundle.main.bundleIdentifier { return false }
 
         var item: ClipItem?
         if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
@@ -148,13 +159,14 @@ final class ClipboardStore: ObservableObject {
             let name = UUID().uuidString + ".png"
             do {
                 try png.write(to: ClipboardStore.imagesDir.appendingPathComponent(name))
-                item = ClipItem(kind: .image, imageFile: name, hash: png.hashValue)
-            } catch { return }
+                item = ClipItem(kind: .image, imageFile: name, hash: ClipboardStore.stableHash(png))
+            } catch { return false }
         }
-        guard var new = item else { return }
+        guard var new = item else { return false }
         new.appName = front?.localizedName
         new.bundleID = front?.bundleIdentifier
         add(new)
+        return true
     }
 
     static func looksLikeCode(_ s: String) -> Bool {
@@ -168,8 +180,11 @@ final class ClipboardStore: ObservableObject {
         if let i = items.prefix(60).firstIndex(where: { same($0, new) }) {
             let old = items.remove(at: i)
             new.pinned = old.pinned
-            if new.kind == .image, let f = new.imageFile { try? FileManager.default.removeItem(at: ClipboardStore.imagesDir.appendingPathComponent(f)) }
-            if new.kind == .image { new.imageFile = old.imageFile }
+            // Eski rasm fayli joyida bo'lsa — o'shani qoldiramiz, yangisini o'chiramiz; yo'qolgan bo'lsa yangisi qoladi
+            if new.kind == .image, let oldURL = old.imageURL, FileManager.default.fileExists(atPath: oldURL.path) {
+                if let f = new.imageFile, f != old.imageFile { try? FileManager.default.removeItem(at: ClipboardStore.imagesDir.appendingPathComponent(f)) }
+                new.imageFile = old.imageFile
+            }
         }
         items.insert(new, at: 0)
         trim()
@@ -221,7 +236,11 @@ final class ClipboardStore: ObservableObject {
 
     /// Elementni buferga yozadi va (ruxsat bo'lsa) faol ilovaga joylaydi.
     func paste(_ it: ClipItem, plain: Bool = false) {
-        write(it, plain: plain)
+        guard write(it, plain: plain) else {
+            Toast.show(T("Rasm fayli topilmadi", "The image file is missing", "Файл изображения не найден"),
+                       icon: "photo", color: Theme.coral)
+            return
+        }
         // Tepaga ko'taramiz
         if let i = items.firstIndex(where: { $0.id == it.id }), i != 0 {
             let x = items.remove(at: i)
@@ -233,19 +252,26 @@ final class ClipboardStore: ObservableObject {
         } else {
             Toast.show(T("Nusxalandi — ⌘V bilan joylang", "Copied — press ⌘V to paste", "Скопировано — нажмите ⌘V"),
                        T("Avtomatik joylaş uçun Accessibility ruxsatini bering", "Grant Accessibility for auto-paste",
-                         "Дайте доступ «Универсальный доступ» для автовставки"),
-                       icon: "doc.on.clipboard", color: Theme.amber)
+                         "Для автовставки нужно разрешение «Универсальный доступ»"),
+                       icon: "doc.on.clipboard", color: Module.clipboard.color)
         }
     }
 
-    func write(_ it: ClipItem, plain: Bool = false) {
+    /// false — yozib bo'lmadi (rasm fayli yo'q); bu holda buferdagi narsa o'chirilmaydi
+    @discardableResult
+    func write(_ it: ClipItem, plain: Bool = false) -> Bool {
         let pb = NSPasteboard.general
+        var image: NSImage?
+        if it.kind == .image {
+            guard let u = it.imageURL, let img = NSImage(contentsOf: u) else { return false }
+            image = img
+        }
         pb.clearContents()
         switch it.kind {
         case .file:
             pb.writeObjects((it.files ?? []).map { NSURL(fileURLWithPath: $0) })
         case .image:
-            if let u = it.imageURL, let img = NSImage(contentsOf: u) { pb.writeObjects([img]) }
+            if let image { pb.writeObjects([image]) }
         default:
             let s = it.text ?? ""
             if plain {
@@ -256,13 +282,14 @@ final class ClipboardStore: ObservableObject {
             }
         }
         syncChangeCount()
+        return true
     }
 
     /// ⌘⇧C: nusxalab, albatta eslab qoladi
     func copyAndRemember() {
         guard Perms.accessibility else {
-            Toast.show(T("Accessibility ruxsati kerak", "Accessibility permission needed", "Нужен доступ к Универсальному доступу"),
-                       icon: "lock", color: Theme.amber,
+            Toast.show(T("Accessibility ruxsati kerak", "Accessibility permission needed", "Нужно разрешение «Универсальный доступ»"),
+                       icon: "lock", color: Module.clipboard.color,
                        actions: [ToastAction(title: T("Ruxsat beriş", "Grant", "Разрешить")) { Perms.askAccessibility() }])
             return
         }
@@ -276,10 +303,10 @@ final class ClipboardStore: ObservableObject {
             }
             guard NSPasteboard.general.changeCount != before else { return }
             self.syncChangeCount()
-            self.capture()
-            if let first = self.items.first {
+            // Parol/maxfiy narsa saqlanmaydi — unda "eslab qolindi" deb eski elementni ko'rsatmaymiz
+            if self.capture(), let first = self.items.first {
                 Toast.show(T("Eslab qolindi", "Remembered", "Запомнено"), first.title,
-                           icon: "doc.on.clipboard.fill", color: Theme.amber, seconds: 1.4)
+                           icon: "doc.on.clipboard.fill", color: Module.clipboard.color, seconds: 1.4)
             }
         }
     }
@@ -295,6 +322,14 @@ final class ClipboardStore: ObservableObject {
         guard let d = try? Data(contentsOf: dbURL),
               let arr = try? JSONDecoder().decode([ClipItem].self, from: d) else { return }
         items = arr
+        // Tarixda yo'q, egasiz qolgan rasm fayllarini tozalaymiz
+        let keep = Set(arr.compactMap(\.imageFile))
+        let dir = ClipboardStore.imagesDir
+        ClipboardStore.saveQueue.async {
+            for f in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".png") && !keep.contains(f) {
+                try? FileManager.default.removeItem(at: dir.appendingPathComponent(f))
+            }
+        }
     }
 
     private func save() {
@@ -304,12 +339,14 @@ final class ClipboardStore: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: w)
     }
 
-    func saveNow() {
+    /// `wait` — ilova yopilayotganda: yozuv tugamaguncha kutamiz, aks holda oxirgi o'zgarishlar yo'qoladi
+    func saveNow(wait: Bool = false) {
+        saveWork?.cancel()
         let toSave = persist ? items : items.filter(\.pinned)
         let url = dbURL
-        if let d = try? JSONEncoder().encode(toSave) {
-            DispatchQueue.global(qos: .utility).async { try? d.write(to: url, options: .atomic) }
-        }
+        guard let d = try? JSONEncoder().encode(toSave) else { return }
+        if wait { ClipboardStore.saveQueue.sync { try? d.write(to: url, options: .atomic) } }
+        else { ClipboardStore.saveQueue.async { try? d.write(to: url, options: .atomic) } }
     }
 }
 
@@ -362,12 +399,16 @@ final class ClipboardPanelController {
             return true
         default: break
         }
-        if cmd, let ch = e.charactersIgnoringModifiers, let n = Int(ch), (1...9).contains(n) {
-            if n - 1 < list.count { pick(list[n - 1], plain: e.modifierFlags.contains(.shift)) }
+        // Tugma kodi bo'yicha: ⇧ bilan ham ("!" emas "1"), boshqa klaviatura tilida ham ishlaydi
+        if cmd, let n = ClipboardPanelController.digitKeys.firstIndex(of: Int(e.keyCode)) {
+            if n < list.count { pick(list[n], plain: e.modifierFlags.contains(.shift)) }
             return true
         }
         return false
     }
+
+    /// Yuqori qatordagi 1…9 tugma kodlari
+    static let digitKeys = [18, 19, 20, 21, 23, 22, 26, 28, 25]
 
     func pick(_ it: ClipItem, plain: Bool) {
         close()
@@ -428,7 +469,7 @@ struct ClipboardPanelView: View {
                               text: $state.query)
                         .textFieldStyle(.plain).font(.system(size: 15)).focused($focused)
                         .onChange(of: state.query) { _ in state.selected = 0 }
-                    Kbd(text: HK.clipHistory.key?.display ?? "")
+                    if let k = HK.clipHistory.key?.display { Kbd(text: k) }
                 }
                 .padding(.horizontal, 18).padding(.vertical, 12)
                 .background(Capsule().fill(Color.white.opacity(0.10)))
@@ -445,7 +486,8 @@ struct ClipboardPanelView: View {
                 if list.isEmpty {
                     VStack(spacing: 8) {
                         Image(systemName: "doc.on.clipboard").font(.system(size: 30)).foregroundStyle(Theme.muted)
-                        Text(T("Hali heç narsa yöq", "Nothing here yet", "Пока пусто")).foregroundStyle(Theme.muted)
+                        Text(store.items.isEmpty ? T("Hali heç narsa yöq", "Nothing here yet", "Пока пусто")
+                                                 : T("Heç narsa topilmadi", "Nothing found", "Ничего не найдено")).foregroundStyle(Theme.muted)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollViewReader { proxy in
@@ -479,6 +521,8 @@ struct ClipboardPanelView: View {
         .frame(height: 580)
         .glass(28)
         .onAppear { focused = true }
+        // O'chirilgandan keyin tanlov ro'yxat oxiridan chiqib ketmasin
+        .onChange(of: list.count) { n in if state.selected >= n { state.selected = max(0, n - 1) } }
     }
 
     func title(_ f: ClipPanelState.Filter) -> String {
@@ -530,7 +574,7 @@ struct ClipPreview: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 ModuleBadge(module: .clipboard, size: 24)
-                Text(T("KO'RINISH", "PREVIEW", "ПРОСМОТР")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.muted)
+                Text(T("KÖRIB ÇIQIŞ", "PREVIEW", "ПРОСМОТР")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.muted)
             }
             if let it = item {
                 Group {
@@ -566,13 +610,14 @@ struct ClipPreview: View {
                     Button(T("↩ Joylaş", "↩ Paste", "↩ Вставить")) { ClipboardPanelController.shared.pick(it, plain: false) }
                         .buttonStyle(AccentButtonStyle())
                     if it.kind != .image && it.kind != .file {
-                        Button(T("⇧↩ Formatsiz", "⇧↩ Plain", "⇧↩ Без формата")) { ClipboardPanelController.shared.pick(it, plain: true) }
+                        Button(T("⇧↩ Formatsiz", "⇧↩ Plain", "⇧↩ Текст")) { ClipboardPanelController.shared.pick(it, plain: true) }
                             .buttonStyle(GhostButtonStyle())
                     }
                     Button { ClipboardStore.shared.togglePin(it) } label: { Image(systemName: it.pinned ? "pin.slash" : "pin") }
                         .buttonStyle(GhostButtonStyle()).help(it.pinned ? T("Böşatiş", "Unpin", "Открепить") : T("Qadaş", "Pin", "Закрепить"))
                     Button { ClipboardStore.shared.delete(it) } label: { Image(systemName: "trash") }
-                        .buttonStyle(GhostButtonStyle())
+                        .buttonStyle(GhostButtonStyle()).help(T("Öçiriş (⌘⌫)", "Delete (⌘⌫)", "Удалить (⌘⌫)"))
+                        .accessibilityLabel(T("Öçiriş", "Delete", "Удалить"))
                 }
                 Text(T("Parol menejerlaridan nusxalanganlar saqlanmaydi", "Copies from password managers are never saved",
                        "Копии из менеджеров паролей не сохраняются"))

@@ -70,7 +70,7 @@ struct VoiceSettings: View {
                     }.labelsHidden().frame(width: 240)
                 }
                 SettingRow(title: T("Mikrofon ruxsati", "Microphone permission", "Доступ к микрофону"), last: true) {
-                    if mic { Text(T("Berilgan", "Granted", "Выдано")).font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
+                    if mic { Text(T("Berilgan", "Granted", "Разрешено")).font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
                     else { Button(T("Ruxsat beriş", "Grant", "Разрешить")) { Perms.askMicrophone { _ in mic = Perms.microphone } }.buttonStyle(AccentButtonStyle()) }
                 }
             }
@@ -92,18 +92,22 @@ struct VoiceSettings: View {
                 Image(systemName: on ? "largecircle.fill.circle" : "circle").font(.system(size: 16)).foregroundStyle(on ? Theme.coral : Theme.muted)
             }.buttonStyle(.plain).disabled(!ready)
             VStack(alignment: .leading, spacing: 2) {
-                Text(info.title).font(.system(size: 14, weight: on ? .semibold : .regular))
+                Text(info.title).font(.system(size: 14, weight: on ? .semibold : .regular)).lineLimit(1)
                 Text(ready ? T("\(info.mb) MB · yuklangan", "\(info.mb) MB · downloaded", "\(info.mb) МБ · загружена") : T("\(info.mb) MB", "\(info.mb) MB", "\(info.mb) МБ"))
                     .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            // Butun qatorni bosib tanlash mumkin (faqat kichik doirachani emas)
+            .onTapGesture { if ready { e.modelID = info.id } }
             if let p = m.progress[info.id] {
                 ProgressView(value: p).frame(width: 120).tint(Theme.coral)
             } else if ready {
                 if on && e.loading { ProgressView().controlSize(.small) }
-                if !on {
-                    Button { m.delete(info) } label: { Image(systemName: "trash") }.buttonStyle(.plain).foregroundStyle(Theme.muted)
-                }
+                Button { m.delete(info) } label: { Image(systemName: "trash").frame(width: 24, height: 24).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).foregroundStyle(Theme.muted)
+                    .help(T("Modelni öçiriş", "Delete the model", "Удалить модель"))
+                    .accessibilityLabel(T("Modelni öçiriş", "Delete the model", "Удалить модель"))
             } else {
                 Button(T("Yuklab oliş", "Download", "Загрузить")) { m.download(info) }.buttonStyle(GhostButtonStyle())
             }

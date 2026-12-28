@@ -58,3 +58,21 @@ extension View {
         environment(\.locale, Lang.current.locale)
     }
 }
+
+/// Rus tilida son bilan kelishik: 1 объект, 2 объекта, 5 объектов
+func RuPlural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
+    let a = abs(n) % 100, b = a % 10
+    if a >= 11 && a <= 14 { return many }
+    if b == 1 { return one }
+    if b >= 2 && b <= 4 { return few }
+    return many
+}
+
+/// "5 ta element" / "1 item", "5 items" / "5 объектов"
+func ItemsText(_ n: Int) -> String {
+    switch Lang.current {
+    case .uz: return "\(n) ta element"
+    case .en: return n == 1 ? "1 item" : "\(n) items"
+    case .ru: return "\(n) " + RuPlural(n, "объект", "объекта", "объектов")
+    }
+}

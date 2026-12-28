@@ -154,7 +154,8 @@ final class TidyModel: ObservableObject {
         guard fd >= 0 else { return }
         let s = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename], queue: .main)
         // Papka o'zgardi — faqat kutayotganlar sonini yangilaymiz, ko'chirmaymiz
-        s.setEventHandler { Task { @MainActor in TidyModel.shared.refreshPending() } }
+        // Katta fayl yuklanayotganda sekundiga o'nlab hodisa keladi — papkani har safar qayta o'qimaymiz
+        s.setEventHandler { Task { @MainActor in TidyModel.shared.refreshPendingSoon() } }
         let f = fd
         s.setCancelHandler { close(f) }
         s.resume()
@@ -240,6 +241,14 @@ final class TidyModel: ObservableObject {
             }
         }
         return plan
+    }
+
+    private var pendingWork: DispatchWorkItem?
+    private func refreshPendingSoon() {
+        pendingWork?.cancel()
+        let w = DispatchWorkItem { Task { @MainActor in TidyModel.shared.refreshPending() } }
+        pendingWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: w)
     }
 
     func refreshPending() {
@@ -451,7 +460,7 @@ struct TidySettings: View {
             }
 
             SettingsGroup {
-                SettingRow(title: T("Örnatilgan .dmg/.pkg 7 kundan keyin Savatga", "Installed .dmg/.pkg to Trash after 7 days",
+                SettingRow(title: T("Örnatilgan .dmg/.pkg 7 kundan keyin Savatçaga", "Installed .dmg/.pkg to Trash after 7 days",
                                     ".dmg/.pkg в Корзину через 7 дней"), last: true) {
                     Toggle("", isOn: $s.cleanDMG).toggleStyle(.switch).labelsHidden().tint(Theme.toggle)
                 }

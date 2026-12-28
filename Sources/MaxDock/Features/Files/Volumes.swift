@@ -86,6 +86,16 @@ final class Volumes: ObservableObject {
 
     func eject(_ v: VolumeInfo) {
         let u = v.url
+        // O'zimizning nusxalash ishimiz shu diskda ketayotgan bo'lsa — chiqarmaymiz (majburan chiqarish fayllarni buzadi)
+        let busy = FileOps.shared.jobs.contains { j in
+            (j.state == .running || j.state == .waiting) && ([j.dest] + j.sources).contains { self.volume(of: $0)?.url == u }
+        }
+        if busy {
+            Toast.show(T("«\(v.name)» band", "“\(v.name)” is busy", "«\(v.name)» занят"),
+                       T("Nusxalaş tugaşini kuting yoki uni bekor qiling", "Wait for the copy to finish, or cancel it", "Дождитесь конца копирования или отмените его"),
+                       icon: "exclamationmark.triangle.fill", color: Theme.amber)
+            return
+        }
         let clean = FilesPrefs.cleanDrives && ["msdos", "exfat"].contains(v.fsType)
         DispatchQueue.global(qos: .userInitiated).async {
             if clean { Volumes.cleanJunk(u) }

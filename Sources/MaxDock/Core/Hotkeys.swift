@@ -109,7 +109,12 @@ struct Hotkey: Equatable, Codable, Hashable {
     ]
 
     static func keyName(_ code: Int) -> String {
-        names[code] ?? fKeys[code] ?? modifierKeys[code]?.name ?? "#\(code)"
+        if let m = modifierKeys[code]?.name {
+            // "(çap)/(öng)" — ilova tilida
+            return m.replacingOccurrences(of: "çap", with: T("çap", "left", "лев."))
+                    .replacingOccurrences(of: "öng", with: T("öng", "right", "прав."))
+        }
+        return names[code] ?? fKeys[code] ?? "#\(code)"
     }
 }
 
@@ -239,6 +244,8 @@ final class HotkeyCenter {
     private var nextID: UInt32 = 1
     private var carbonInstalled = false
     private var heldModifier: Int?       // hozir bosib turilgan modifikator tugma
+    /// Hozir jismonan bosib turilgan (biriktirilgan) modifikator tugmalar — qo'yib yuborishni bosishdan ajratish uchun
+    private var modsDown = Set<Int>()
     private var pressedKeys = Set<UInt32>()
     /// Tugma yozib olinayotganda hammasi vaqtincha o'chiriladi
     private(set) var suspended = false
@@ -256,7 +263,11 @@ final class HotkeyCenter {
         guard let key else { return false }
         bindings[name] = Binding(key: key, down: action, up: up, cancel: cancel)
         ensureTap()
-        if !tapActive && !suspended { return registerCarbon(name, key) }
+        if !tapActive && !suspended {
+            let ok = registerCarbon(name, key)
+            // Modifikator-tugma (⌥, Fn…) Carbon'da yo'q — bu "band" degani emas, Accessibility berilgach ishlaydi
+            return key.isModifierKey ? true : ok
+        }
         return true
     }
 
@@ -275,6 +286,9 @@ final class HotkeyCenter {
     func suspend(_ on: Bool) {
         guard on != suspended else { return }
         suspended = on
+        heldModifier = nil
+        modsDown.removeAll()
+        pressedKeys.removeAll()
         if on { for n in Array(carbonRefs.keys) { unregisterCarbon(n) } }
         else if !tapActive { for (n, b) in bindings { registerCarbon(n, b.key) } }
     }
@@ -292,6 +306,15 @@ final class HotkeyCenter {
     // MARK: CGEvent tap
 
     private func ensureTap() {
+        // Ruxsat olib tashlangan — tapni yopamiz, aks holda Carbon zaxirasi ham yoqilmay hamma tugma o'lik qoladi
+        if let t = tap, !Perms.accessibility {
+            CGEvent.tapEnable(tap: t, enable: false)
+            if let s = tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), s, .commonModes) }
+            CFMachPortInvalidate(t)
+            tap = nil; tapSource = nil; tapActive = false
+            heldModifier = nil; pressedKeys.removeAll()
+            return
+        }
         if tap != nil { if let t = tap, !CGEvent.tapIsEnabled(tap: t) { CGEvent.tapEnable(tap: t, enable: true) }; return }
         guard Perms.accessibility else { tapActive = false; return }
         let mask: CGEventMask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue) | (1 << CGEventType.flagsChanged.rawValue)
@@ -312,7 +335,21 @@ final class HotkeyCenter {
         tapActive = true
     }
 
-    private func reenable() { if let t = tap { CGEvent.tapEnable(tap: t, enable: true) } }
+    private func reenable() {
+        if let t = tap { CGEvent.tapEnable(tap: t, enable: true) }
+        // Tap o'chiq turgan paytda "qo'yib yuborildi" hodisalari o'tib ketgan bo'lishi mumkin — holatni tiklaymiz
+        pressedKeys.removeAll()
+        modsDown.removeAll()
+        if let held = heldModifier, held != kVK_CapsLock, let info = Hotkey.modifierKeys[held],
+           !CGEventSource.flagsState(.combinedSessionState).contains(info.flag) {
+            heldModifier = nil
+            for (_, b) in bindings where b.key.isModifierKey && Int(b.key.keyCode) == held { if let u = b.up { fire(u) } }
+        }
+    }
+
+    /// Amallar tap callback'idan tashqarida bajariladi: sekin amal (oynalar ro'yxati va h.k.) klaviaturani
+    /// ushlab qolmaydi va tizim tapni "javob bermayapti" deb o'chirib qo'ymaydi. Tartib saqlanadi.
+    private func fire(_ f: @escaping () -> Void) { DispatchQueue.main.async(execute: f) }
 
     /// Tap callback'idan (asosiy oqimda, run loop ichida) chaqiriladi. nil qaytsa — tugma "yeyiladi".
     nonisolated private static func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
@@ -324,16 +361,25 @@ final class HotkeyCenter {
     /// true — hodisa yutildi
     private func process(type: CGEventType, event: CGEvent) -> Bool {
         guard !suspended else { return false }
+        // O'zimiz yuborgan sun'iy tugmalar (matn kiritish, ⌘C/⌘V) — tugma sifatida qaralmaydi,
+        // aks holda yozilayotgan matnning o'zi Max Ovozni to'xtatib qo'yardi
+        if event.getIntegerValueField(.eventSourceUserData) == KeySim.marker { return false }
         let code = UInt32(event.getIntegerValueField(.keyboardEventKeycode))
         let mods = Hotkey.carbonMods(event.flags)
 
         switch type {
         case .keyDown:
             // Modifikator-tugma ushlab turilgan paytda boshqa tugma bosildi — bu oddiy birikma (⌥+harf), bizniki emas
+            // Esc — Max Ovoz yozuvini bekor qiladi (HUD'da ko'rsatilgandek)
+            if code == UInt32(kVK_Escape), VoiceEngine.shared.listening {
+                heldModifier = nil
+                fire { VoiceEngine.shared.cancel() }
+                return true
+            }
             if let held = heldModifier {
                 heldModifier = nil
-                for (_, b) in bindings where b.key.isModifierKey && Int(b.key.keyCode) == held { (b.cancel ?? b.up)?() }
-                return false
+                for (_, b) in bindings where b.key.isModifierKey && Int(b.key.keyCode) == held { if let c = b.cancel ?? b.up { fire(c) } }
+                // Qaytib ketmaymiz: o'ng ⌥+Space kabi birikma o'z ishini (ishga tushirgich) bajarishi kerak
             }
             let repeatPress = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
             var hit = false
@@ -341,7 +387,7 @@ final class HotkeyCenter {
                 hit = true
                 if repeatPress { continue }
                 pressedKeys.insert(code)
-                b.down()
+                fire(b.down)
             }
             return hit
         case .keyUp:
@@ -349,24 +395,42 @@ final class HotkeyCenter {
             var hit = false
             for (_, b) in bindings where !b.key.isModifierKey && b.key.keyCode == code {
                 hit = true
-                b.up?()
+                if let u = b.up { fire(u) }
             }
             return hit
         case .flagsChanged:
             guard let info = Hotkey.modifierKeys[Int(code)] else { return false }
-            let pressed = event.flags.contains(info.flag) && (code != UInt32(kVK_CapsLock) || heldModifier == nil)
+            let isCaps = code == UInt32(kVK_CapsLock)
             let hasBinding = bindings.values.contains { $0.key.isModifierKey && $0.key.keyCode == code }
             guard hasBinding else { return false }
+            let mine = bindings.values.filter { $0.key.isModifierKey && $0.key.keyCode == code }
+            if !isCaps {
+                // Chap/o'ng juft bitta bayroqni bo'lishadi, shuning uchun qo'yib yuborishni bayroqdan emas,
+                // aynan shu tugmaning hodisasidan bilamiz (o'ng ⌥ ushlab chap ⌥ bosilsa ham adashmaydi)
+                let wasDown = modsDown.contains(Int(code))
+                if wasDown || !event.flags.contains(info.flag) { modsDown.remove(Int(code)) } else { modsDown.insert(Int(code)) }
+                if heldModifier == Int(code) {
+                    heldModifier = nil
+                    for b in mine { if let u = b.up { fire(u) } }
+                } else if !wasDown, heldModifier == nil, event.flags.contains(info.flag),
+                          mods & ~Hotkey.carbonMods(info.flag) == 0 {
+                    // Boshqa modifikator allaqachon bosilgan bo'lsa (⌃+⌥+→ kabi) — bu birikma, yozuv boshlanmaydi
+                    heldModifier = Int(code)
+                    for b in mine { fire(b.down) }
+                }
+                return false
+            }
+            let pressed = event.flags.contains(info.flag) && heldModifier == nil
             if pressed && heldModifier == nil {
                 heldModifier = Int(code)
-                for (_, b) in bindings where b.key.isModifierKey && b.key.keyCode == code { b.down() }
+                for b in mine { fire(b.down) }
             } else if !pressed && heldModifier == Int(code) {
                 heldModifier = nil
-                for (_, b) in bindings where b.key.isModifierKey && b.key.keyCode == code { b.up?() }
-            } else if code == UInt32(kVK_CapsLock) {
+                for b in mine { if let u = b.up { fire(u) } }
+            } else {
                 // Caps Lock: bosilganda down, qayta bosilganda up (holat almashadi)
-                if heldModifier == nil { heldModifier = Int(code); for (_, b) in bindings where b.key.isModifierKey && b.key.keyCode == code { b.down() } }
-                else { heldModifier = nil; for (_, b) in bindings where b.key.isModifierKey && b.key.keyCode == code { b.up?() } }
+                if heldModifier == nil { heldModifier = Int(code); for b in mine { fire(b.down) } }
+                else { heldModifier = nil; for b in mine { if let u = b.up { fire(u) } } }
             }
             // Caps Lock bog'langan bo'lsa — chiroq yonib qolmasin
             return code == UInt32(kVK_CapsLock)
@@ -423,12 +487,19 @@ final class HotkeyCenter {
 // MARK: - Klaviatura simulyatsiyasi (Accessibility kerak)
 
 enum KeySim {
+    /// O'zimiz yuborgan hodisalar belgisi ('MXD') — tugmalar dvigateli ularni o'tkazib yuboradi
+    static let marker: Int64 = 0x4D5844
+    /// Matn kiritish navbati: asosiy oqimni (u tapga ham xizmat qiladi) band qilmaydi, tartib saqlanadi
+    private static let typeQueue = DispatchQueue(label: "uz.max.dock.keysim", qos: .userInteractive)
+
     static func press(_ code: Int, _ flags: CGEventFlags = []) {
         let src = CGEventSource(stateID: .hidSystemState)
         let down = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: true)
         down?.flags = flags
+        down?.setIntegerValueField(.eventSourceUserData, value: marker)
         let up = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(code), keyDown: false)
         up?.flags = flags
+        up?.setIntegerValueField(.eventSourceUserData, value: marker)
         down?.post(tap: .cghidEventTap)
         up?.post(tap: .cghidEventTap)
     }
@@ -443,16 +514,25 @@ enum KeySim {
     /// Matnni to'g'ridan-to'g'ri Unicode sifatida kiritadi (bufersiz). Har qanday ilovada ishlaydi.
     static func typeUnicode(_ text: String) {
         guard !text.isEmpty else { return }
+        typeQueue.async { typeNow(text) }
+    }
+
+    private static func typeNow(_ text: String) {
         let src = CGEventSource(stateID: .hidSystemState)
         let units = Array(text.utf16)
         var i = 0
         while i < units.count {
-            let chunk = Array(units[i..<min(i + 8, units.count)])
+            var end = min(i + 8, units.count)
+            // Surrogat juftlik (emoji va h.k.) ikki bo'lakka bo'linib ketmasin
+            if end < units.count, (0xD800...0xDBFF).contains(units[end - 1]) { end += 1 }
+            let chunk = Array(units[i..<end])
             i += chunk.count
             guard let down = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: true),
                   let up = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: false) else { continue }
             // Bosib turilgan modifikator (PTT) matnga ta'sir qilmasin
             down.flags = []; up.flags = []
+            down.setIntegerValueField(.eventSourceUserData, value: marker)
+            up.setIntegerValueField(.eventSourceUserData, value: marker)
             chunk.withUnsafeBufferPointer { p in
                 down.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: p.baseAddress)
                 up.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: p.baseAddress)

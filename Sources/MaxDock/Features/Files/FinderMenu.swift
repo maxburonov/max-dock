@@ -93,7 +93,7 @@ extension FinderState {
         if let s = single, !s.isDir || s.isPackage {
             let apps = NSWorkspace.shared.urlsForApplications(toOpen: s.url).prefix(14)
             if !apps.isEmpty {
-                let ow = NSMenuItem(title: T("Bilan oçiş", "Open With", "Открыть в программе"), action: nil, keyEquivalent: "")
+                let ow = NSMenuItem(title: T("Dasturda oçiş", "Open With", "Открыть в программе"), action: nil, keyEquivalent: "")
                 let sub = NSMenu()
                 for a in apps {
                     let it = BlockItem(FileManager.default.displayName(atPath: a.path).replacingOccurrences(of: ".app", with: "")) {
@@ -128,7 +128,8 @@ extension FinderState {
         add(T("Joylaş", "Paste", "Вставить"), key: "v", symbol: "doc.on.clipboard") { [weak self] in self?.paste() }
         add(T("Takrorlaş", "Duplicate", "Дублировать"), key: "d", symbol: "plus.square.on.square") { [weak self] in self?.duplicate() }
         sep()
-        add(T("Nomini özgartiriş", "Rename", "Переименовать"), key: "\r", mods: [], symbol: "pencil") { [weak self] in self?.renameSelected() }
+        // Windows uslubidagi tugmalarda nom o'zgartirish — F2 (Enter faylni ochadi)
+        add(T("Nomini özgartiriş", "Rename", "Переименовать"), key: FilesPrefs.winKeys ? String(Character(UnicodeScalar(NSF2FunctionKey)!)) : "\r", mods: [], symbol: "pencil") { [weak self] in self?.renameSelected() }
         if sel.count > 1 || (single != nil) {
             add(T("Köp nomni özgartiriş…", "Batch Rename…", "Пакетное переименование…"), symbol: "textformat.123") { [weak self] in self?.batchRename() }
         }
@@ -202,7 +203,7 @@ extension FinderState {
             if cm.running {
                 // Boshqa ögiriş ketayotgan bölsa — fayllarni navbatga qöyib, oynani körsatamiz
                 ConverterWindow.show(files: urls)
-                Toast.show(T("Ögirgiç band", "Converter is busy", "Конвертер занят"), T("Fayllar navbatga qöşildi", "Files were queued", "Файлы добавлены в очередь"), icon: "arrow.triangle.2.circlepath", color: Theme.orange)
+                Toast.show(T("Konvertor band", "Converter is busy", "Конвертер занят"), T("Fayllar navbatga qöşildi", "Files were queued", "Файлы добавлены в очередь"), icon: "arrow.triangle.2.circlepath", color: Theme.orange)
                 return
             }
             cm.pending = []

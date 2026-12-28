@@ -10,6 +10,10 @@ enum Shell {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: launchPath)
         p.arguments = args
+        // UTF-8 muhit: aks holda lsof kabi vositalar kirill/o'zbekcha nomlarni "\x.." qilib chiqaradi
+        var env = ProcessInfo.processInfo.environment
+        env["LC_ALL"] = "en_US.UTF-8"
+        p.environment = env
         let pipe = Pipe()
         p.standardOutput = pipe
         p.standardError = pipe

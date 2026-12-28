@@ -208,8 +208,14 @@ final class FinderState: ObservableObject {
         let pb = NSPasteboard.general
         guard let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty else { NSSound.beep(); return }
         let move = forceMove || (clipCut && pb.changeCount == clipCount)
-        FileOps.shared.transfer(urls, to: dest, move: move, window: window)
-        if move { clipCut = false }
+        let count = pb.changeCount
+        FileOps.shared.transfer(urls, to: dest, move: move, window: window) { [weak self] in
+            // Ko'chirish haqiqatan boshlandi — fayllar eski joyida qolmaydi, ikkinchi ⌘V "topilmadi" xatosini bermasin.
+            // Bekor qilinsa yoki shu papkaning o'zida bosilsa — qirqilganlar buferda qoladi.
+            guard move, NSPasteboard.general.changeCount == count else { return }
+            self?.clipCut = false
+            NSPasteboard.general.clearContents()
+        }
     }
 
     func dropped(_ urls: [URL], to dest: URL, copy: Bool) {
@@ -254,12 +260,14 @@ final class FinderState: ObservableObject {
         let sel = withSelection ? localSelection() : []
         let name = withSelection ? T("Yangi papka (elementlar bilan)", "New Folder With Items", "Новая папка с объектами")
                                  : T("Yangi papka", "untitled folder", "Новая папка")
-        let url = FileOps.uniqueURL(dir.appendingPathComponent(name))
-        do { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false) }
+        let made = FileOps.uniqueURL(dir.appendingPathComponent(name))
+        do { try FileManager.default.createDirectory(at: made, withIntermediateDirectories: false) }
         catch {
             Toast.show(T("Papka yaratilmadi", "Couldn’t create the folder", "Не удалось создать папку"), error.localizedDescription, icon: "exclamationmark.triangle.fill", color: Theme.amber)
             return
         }
+        // Ro'yxatdagi papka URL'lari "/" bilan tugaydi — tanlov va nom yozish aynan shu URL bilan mos tushsin
+        let url = URL(fileURLWithPath: made.path, isDirectory: true)
         var u = UndoInfo()
         u.created = [url]
         for s in sel {
@@ -350,7 +358,7 @@ final class FinderState: ObservableObject {
         if let e = errs.first { Toast.show(T("Nom özgartirilmadi", "Couldn’t rename", "Не удалось переименовать"), e, icon: "exclamationmark.triangle.fill", color: Theme.amber) }
         FolderSizes.shared.invalidate(item.url)
         pane.reload()
-        pane.selection = [dest]
+        pane.selection = [errs.isEmpty ? URL(fileURLWithPath: dest.path, isDirectory: item.isDir) : item.url]
     }
 
     func batchRename() {
@@ -406,7 +414,7 @@ final class FinderState: ObservableObject {
         Toast.show(T("Siqilmoqda…", "Compressing…", "Сжатие…"), zip.lastPathComponent, icon: "doc.zipper", color: Theme.blue, seconds: 2)
         DispatchQueue.global(qos: .userInitiated).async {
             let names = urls.map { $0.lastPathComponent }
-            let r = FSShell.run("/usr/bin/zip", ["-r", "-q", "-X", zip.path] + names + ["-x", "*.DS_Store"], cwd: dir)
+            let r = FSShell.run("/usr/bin/zip", ["-r", "-y", "-q", "-X", zip.path] + names.map { "./" + $0 } + ["-x", "*.DS_Store"], cwd: dir)
             Task { @MainActor in
                 if r.status == 0 {
                     FileOps.shared.created([zip], title: T("ZIP yaratildi", "Created a ZIP", "Создан ZIP"))
@@ -524,22 +532,25 @@ final class FinderState: ObservableObject {
         let code = Int(e.keyCode)
         let editing = w.firstResponder is NSText
         // Tugmani bosib turish ketma-ket nusxa/ko'chirish ishlarini yaratmasin
-        if e.isARepeat && !editing && ![123, 124, 125, 126, 51, 117].contains(code) { return true }
+        // (sahifalash va harf bilan tanlash kabi oddiy tugmalar jadvalga o'tib ketaveradi)
+        if e.isARepeat && !editing && ![123, 124, 125, 126, 51, 117].contains(code) {
+            return cmd || ctrl || [36, 76, 49, 48, 96, 97, 98, 120, 53].contains(code)
+        }
 
         if palette { return paletteKey(code, cmd: cmd, opt: opt) }
 
         if cmd && !opt && !ctrl {
             switch code {
-            case 40: togglePalette(); return true                       // ⌘K
-            case 17: newTab(); return true                              // ⌘T
-            case 13: closeTab(index); return true                       // ⌘W
-            case 37: pathEditing = pane.id; return true                 // ⌘L
+            case 40 where !shift: togglePalette(); return true          // ⌘K
+            case 17 where !shift: newTab(); return true                 // ⌘T (⌘⇧T — Telegram, pastda)
+            case 13 where !shift: closeTab(index); return true          // ⌘W
+            case 37 where !shift: pathEditing = pane.id; return true    // ⌘L
             default: break
             }
         }
         if ctrl && !cmd && code == 48 { nextTab(shift ? -1 : 1); return true }   // ⌃Tab
         // Fokus bo'sh matn maydonida (filtr va h.k.) qolib ketgan bo'lsa ham Backspace yuqoriga chiqarsin
-        if editing, code == 51, !cmd, !opt, !ctrl, FilesPrefs.winKeys,
+        if editing, code == 51, !cmd, !opt, !ctrl, !e.isARepeat, FilesPrefs.winKeys,
            let t = w.firstResponder as? NSTextView, t.string.isEmpty, pathEditing == nil,
            TableRegistry.coordinator(for: pane)?.isRenaming != true {
             pane.goUp()
@@ -585,7 +596,8 @@ final class FinderState: ObservableObject {
         case 98: newFolder(); return true                               // F7
         case 117: trashSelected(); return true                          // ⌦
         case 51:                                                        // ⌫
-            if FilesPrefs.winKeys { pane.goUp(); return true }
+            // Bosib turilganda ildizgacha chiqib ketmasin
+            if FilesPrefs.winKeys { if !e.isARepeat { pane.goUp() }; return true }
             return false
         case 48:                                                        // Tab
             guard dualOn else { return false }
@@ -601,7 +613,7 @@ final class FinderState: ObservableObject {
 
     private func paletteKey(_ code: Int, cmd: Bool, opt: Bool) -> Bool {
         switch code {
-        case 53: palette = false; return true
+        case 53: paletteModel.close(self); return true
         case 125: paletteModel.move(1); return true
         case 126: paletteModel.move(-1); return true
         case 36, 76:

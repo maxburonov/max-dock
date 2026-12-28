@@ -66,6 +66,16 @@ final class VoiceEngine: ObservableObject {
     private var holdStart: Date?
     /// Tugma bosib turilgan paytda yig'ilgan matn — qo'yib yuborilgach bir yo'la kiritiladi
     private var pendingText = ""
+    /// Sessiya avlodi: har yangi yozuv va har bekor qilishda oshadi — eski sessiyaning kechikkan natijasi yangisiga aralashmaydi
+    private var gen = 0
+    /// Bekor qilingan sessiyalar — ularning kechikkan matni umuman yozilmaydi
+    private var dropped = Set<Int>()
+    private var loadGen = 0
+    private var failedID: String?
+    private var tailGen = 0
+    private var configToken: NSObjectProtocol?
+    /// Eng uzun yozuv (unutilgan mikrofon abadiy yozib turmasin)
+    private static let maxSeconds = 600
 
     private init() {}
 
@@ -79,6 +89,8 @@ final class VoiceEngine: ObservableObject {
 
     func stop() {
         running = false
+        loadGen += 1
+        loading = false
         if listening { cancel() }
         queue.async { [models] in _ = models }   // navbatdagi ishlar tugasin
         models = nil
@@ -91,21 +103,28 @@ final class VoiceEngine: ObservableObject {
 
     /// Tanlangan modelni fonda yuklaydi (1 soniyagacha); fayl bo'lmasa — hech narsa
     func reloadModels() {
-        guard running, let info = modelInfo, VoiceModels.shared.isReady(info.id) else { models = nil; loadedID = nil; modelsLangs = []; return }
-        if loadedID == info.id, models != nil { return }
+        // Har chaqiruv oldingi (boshqa model uchun) yuklashni bekor qiladi: A → B → A tez almashtirilsa B qolib ketmasin
+        loadGen += 1
+        let lg = loadGen
+        guard running, let info = modelInfo, VoiceModels.shared.isReady(info.id) else { models = nil; loadedID = nil; modelsLangs = []; loading = false; return }
+        if loadedID == info.id, models != nil { loading = false; return }
         loading = true
         let asr = VoiceModels.url(info), vad = VoiceModels.vadURL, threads = ASRModels.perfCores
         queue.async { [weak self] in
             do {
                 let m = try ASRModels(asr: asr, vad: vad, threads: threads)
                 Task { @MainActor in
-                    guard let self else { return }
+                    guard let self, lg == self.loadGen, self.running else { return }
                     self.models = m; self.loadedID = info.id; self.loading = false
+                    self.failedID = nil; self.lastError = nil
                     self.modelsLangs = m.langs
                     if !m.langs.contains(self.langCode) { self.langCode = "" }
                 }
             } catch {
-                Task { @MainActor in self?.loading = false; self?.lastError = error.localizedDescription }
+                Task { @MainActor in
+                    guard let self, lg == self.loadGen else { return }
+                    self.loading = false; self.failedID = info.id; self.lastError = error.localizedDescription
+                }
             }
         }
     }
@@ -115,7 +134,15 @@ final class VoiceEngine: ObservableObject {
     /// Asosiy tugma bosildi
     func keyDown() {
         if listening {
-            if mode == .toggle { finish() }
+            if finishWork != nil {
+                // "Yozilmoqda…" (0.6 s) paytida qayta bosildi — o'sha yozuv davom etadi, gap yo'qolmaydi
+                finishWork?.cancel(); finishWork = nil; tailGen += 1
+                holdStart = Date()
+                VoiceHUD.shared.resume()
+                return
+            }
+            // Toggle rejimida ham oxirgi bo'g'in kesilmasin
+            if mode == .toggle { finishSoon() }
             return
         }
         holdStart = Date()
@@ -138,19 +165,27 @@ final class VoiceEngine: ObservableObject {
     private func finishSoon() {
         guard listening, finishWork == nil else { return }
         VoiceHUD.shared.finishing()
-        let w = DispatchWorkItem { Task { @MainActor in self.finishWork = nil; self.finish() } }
+        tailGen += 1
+        let tg = tailGen
+        let w = DispatchWorkItem { Task { @MainActor in
+            let e = VoiceEngine.shared
+            guard e.tailGen == tg, e.finishWork != nil else { return }
+            e.finishWork = nil; e.finish()
+        } }
         finishWork = w
+        // Tugma qo'yib yuborildi — yig'ilgan matn hozir yoziladi; keyingi so'zlar undan KEYIN tushadi (tartib buzilmaydi)
+        flushPending()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: w)
     }
 
     /// Qo'shimcha tugma: belgilangan matnni almashtirish (toggle rejimida yoziladi, matn tanlangani ustiga tushadi)
     func replaceSelection() {
-        if listening { finish(); return }
+        if listening { finishSoon(); return }
         holdStart = nil
         begin()
     }
 
-    func toggle() { listening ? finish() : begin() }
+    func toggle() { if listening { finishSoon() } else { holdStart = nil; begin() } }
 
     /// Modifikator ushlab turib boshqa tugma bosildi (⌥+harf): yozish 1.5 s ichida boshlangan bo'lsa — bekor, aks holda tugatiladi
     func cancelIfJustStarted() {
@@ -171,23 +206,41 @@ final class VoiceEngine: ObservableObject {
             return
         }
         guard Perms.microphone else {
-            Perms.askMicrophone { ok in if ok { self.begin() } }
+            // Ruxsat oynasi yopilganda tugma allaqachon qo'yib yuborilgan — o'zimiz yozishni boshlamaymiz
+            Perms.askMicrophone { ok in
+                if ok { Toast.show(T("Mikrofon ruxsati berildi", "Microphone access granted", "Доступ к микрофону разрешён"),
+                                   T("Gapiriş uçun tugmani yana bosing", "Press the key again to dictate", "Нажмите клавишу ещё раз, чтобы диктовать"),
+                                   icon: "mic.fill", color: Theme.coral) }
+            }
             return
         }
-        guard let models else {
+        guard let models, loadedID == info.id else {
+            if failedID == info.id, !loading {
+                // Buzilgan/chala fayl — "yuklanmoqda" deb abadiy aylantirmaymiz
+                Toast.show(T("Modelni oçib bölmadi", "Couldn’t open the model", "Не удалось открыть модель"),
+                           T("Sozlamalarda uni öçirib, qayta yuklab oling", "Delete it in settings and download again", "Удалите её в настройках и загрузите заново"),
+                           icon: "exclamationmark.triangle.fill", color: Theme.amber,
+                           actions: [ToastAction(title: T("Oçiş", "Open", "Открыть")) { SettingsWindow.show(.module(.voice)) }])
+                failedID = nil   // keyingi bosishda yana bir urinib ko'ramiz
+                return
+            }
             if !loading { reloadModels() }
             Toast.show(T("Model yuklanmoqda…", "Loading model…", "Модель загружается…"), nil, icon: "waveform", color: Theme.coral, seconds: 1.2)
             return
         }
         let langs = langCode.isEmpty ? nil : langCode
         guard let s = ASRSession(models: models, langs: langs) else { return }
+        // Oldingi sessiyadan qolgan (hali yozilmagan) matn yo'qolmasin
+        flushPending()
+        gen += 1
         session = s
-        partial = ""; committed = ""; seconds = 0; level = 0; typedAnything = false; pendingText = ""; finishWork?.cancel(); finishWork = nil
+        partial = ""; committed = ""; seconds = 0; level = 0; typedAnything = false; pendingText = ""; finishWork?.cancel(); finishWork = nil; tailGen += 1
         currentLang = s.lang ?? ""
         started = Date()
         do { try startAudio() } catch {
             lastError = error.localizedDescription
             session = nil
+            VoiceHUD.shared.hide()
             Toast.show(T("Mikrofon oçilmadi", "Microphone failed", "Микрофон недоступен"), error.localizedDescription, icon: "mic.slash", color: Theme.amber)
             return
         }
@@ -198,7 +251,9 @@ final class VoiceEngine: ObservableObject {
         let t = Timer(timeInterval: 0.5, repeats: true) { _ in
             Task { @MainActor in
                 let e = VoiceEngine.shared
+                guard e.listening else { return }
                 e.seconds = Int(Date().timeIntervalSince(e.started))
+                if e.seconds >= VoiceEngine.maxSeconds { e.finish() }
             }
         }
         RunLoop.main.add(t, forMode: .common)
@@ -209,7 +264,34 @@ final class VoiceEngine: ObservableObject {
         guard !pendingText.isEmpty else { return }
         let t = pendingText
         pendingText = ""
+        guard typeInto else { return }
+        if Perms.accessibility { KeySim.typeUnicode(t) }
+        else if !UserDefaults.standard.bool(forKey: "voice.axWarned") {
+            UserDefaults.standard.set(true, forKey: "voice.axWarned")
+            Toast.show(T("Accessibility ruxsati kerak", "Accessibility permission needed", "Нужно разрешение «Универсальный доступ»"),
+                       T("Matnni kursor joyiga yoziş uçun", "To type text at the cursor", "Чтобы вводить текст в поле"),
+                       icon: "lock", color: Theme.amber, actions: [ToastAction(title: T("Ruxsat beriş", "Grant", "Разрешить")) { Perms.askAccessibility() }])
+        }
+    }
+
+    /// Yangi sessiya boshlanib bo'lgach yetib kelgan eski sessiya matni: holatga tegmasdan to'g'ridan-to'g'ri yoziladi
+    private func typeStale(_ events: [ASREvent], _ g: Int) {
+        guard !dropped.contains(g) else { return }
+        var t = ""
+        for e in events {
+            if case .commit(let ws) = e {
+                let s = ws.joined()
+                if !s.isEmpty { t += (s.first?.isWhitespace == true ? "" : " ") + s }
+            }
+        }
+        guard !t.isEmpty else { return }
         if typeInto, Perms.accessibility { KeySim.typeUnicode(t) }
+        else {
+            // Bufer rejimi: kechikkan matn ham yo'qolmaydi
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.setString(t.trimmingCharacters(in: .whitespaces), forType: .string)
+        }
     }
 
     func finish() {
@@ -223,10 +305,13 @@ final class VoiceEngine: ObservableObject {
         session = nil
         guard let s else { VoiceHUD.shared.hide(); return }
         VoiceHUD.shared.finishing()
+        let g = gen
         queue.async { [weak self] in
             let ev = s.finish()
             Task { @MainActor in
                 guard let self else { return }
+                // Bu orada yangi yozuv boshlangan yoki bekor qilingan — uning HUD'i va matniga tegmaymiz
+                guard self.gen == g else { self.typeStale(ev, g); return }
                 self.handle(ev)
                 self.flushPending()
                 self.partial = ""
@@ -244,8 +329,12 @@ final class VoiceEngine: ObservableObject {
 
     func cancel() {
         guard listening else { return }
-        finishWork?.cancel(); finishWork = nil
+        finishWork?.cancel(); finishWork = nil; tailGen += 1
         pendingText = ""
+        // Navbatda turgan audio bo'laklarining natijasi endi yozilmaydi
+        dropped.insert(gen)
+        if dropped.count > 64 { dropped = [gen] }
+        gen += 1
         stopAudio()
         listening = false
         AppController.shared.updateStatusIcon()
@@ -282,23 +371,19 @@ final class VoiceEngine: ObservableObject {
         if !committed.isEmpty, !committed.hasSuffix(" "), !committed.hasSuffix("\n"), !t.hasPrefix("\n") { t = " " + t }
         committed += t
         typedAnything = true
-        if typeInto {
-            // Tugma (ayniqsa ⌥/Fn) hali bosib turilgan bo'lsa — hozir yozmaymiz, ba'zi ilovalar harflarni tushirib yuboradi
-            if listening && mode == .hold && finishWork == nil { pendingText += t; return }
-            if Perms.accessibility { KeySim.typeUnicode(t) }
-            else if !UserDefaults.standard.bool(forKey: "voice.axWarned") {
-                UserDefaults.standard.set(true, forKey: "voice.axWarned")
-                Toast.show(T("Accessibility ruxsati kerak", "Accessibility permission needed", "Нужен доступ «Универсальный доступ»"),
-                           T("Matnni kursor joyiga yoziş uçun", "To type text at the cursor", "Чтобы вводить текст в поле"),
-                           icon: "lock", color: Theme.amber, actions: [ToastAction(title: T("Ruxsat beriş", "Grant", "Разрешить")) { Perms.askAccessibility() }])
-            }
-        }
+        guard typeInto else { return }
+        // Hamma matn bitta navbatdan o'tadi — tartib hech qachon almashmaydi.
+        // Tugma (ayniqsa ⌥/Fn) hali bosib turilgan bo'lsa — hozir yozmaymiz, ba'zi ilovalar harflarni tushirib yuboradi.
+        pendingText += t
+        if !(listening && mode == .hold && finishWork == nil) { flushPending() }
     }
 
     // MARK: audio
 
     private func startAudio() throws {
         let eng = AVAudioEngine()
+        // Audio moduli o'chiq bo'lsa qurilmalar ro'yxati bo'sh turadi — tanlangan mikrofon jimgina e'tiborsiz qolmasin
+        if !inputUID.isEmpty, AudioModel.shared.devices.isEmpty { AudioModel.shared.refresh() }
         if !inputUID.isEmpty, let dev = AudioModel.shared.devices.first(where: { $0.uid == inputUID && $0.inputs > 0 }) {
             var id = dev.id
             if let unit = eng.inputNode.audioUnit {
@@ -312,6 +397,7 @@ final class VoiceEngine: ObservableObject {
               let conv = AVAudioConverter(from: inFmt, to: outFmt) else { throw NSError(domain: "voice", code: 6, userInfo: [NSLocalizedDescriptionKey: "Audio converter"]) }
         converter = conv
         let q = queue
+        let g = gen
         input.installTap(onBus: 0, bufferSize: 2048, format: inFmt) { [weak self] buf, _ in
             guard let self else { return }
             // Daraja (HUD uchun)
@@ -339,17 +425,29 @@ final class VoiceEngine: ObservableObject {
                 guard let self else { return }
                 let ev = s.push(pcm)
                 Task { @MainActor in
-                    self.level = self.level * 0.6 + lvl * 0.4
-                    if !ev.isEmpty { self.handle(ev) }
+                    if self.gen == g {
+                        self.level = self.level * 0.6 + lvl * 0.4
+                        if !ev.isEmpty { self.handle(ev) }
+                    } else if !ev.isEmpty { self.typeStale(ev, g) }
                 }
             }
         }
         eng.prepare()
         try eng.start()
         engine = eng
+        // Qurilma uzilsa / almashsa dvigatel o'zi to'xtaydi — "Eshitmoqda" deb osilib qolmay, bor matn bilan yakunlaymiz
+        let eid = ObjectIdentifier(eng)
+        configToken = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: eng, queue: .main) { _ in
+            Task { @MainActor in
+                let e = VoiceEngine.shared
+                guard e.listening, let cur = e.engine, ObjectIdentifier(cur) == eid, Date().timeIntervalSince(e.started) > 1 else { return }
+                e.finish()
+            }
+        }
     }
 
     private func stopAudio() {
+        if let t = configToken { NotificationCenter.default.removeObserver(t); configToken = nil }
         engine?.inputNode.removeTap(onBus: 0)
         engine?.stop()
         engine = nil

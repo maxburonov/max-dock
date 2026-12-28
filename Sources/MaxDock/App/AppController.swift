@@ -20,22 +20,22 @@ enum MaxDockMain {
         let main = NSMenu()
         let appItem = NSMenuItem(); main.addItem(appItem)
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Quit Max Dock", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: T("Max Dockni yopiş", "Quit Max Dock", "Завершить Max Dock"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         let fileItem = NSMenuItem(); main.addItem(fileItem)
-        let file = NSMenu(title: "File")
-        file.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let file = NSMenu(title: T("Fayl", "File", "Файл"))
+        file.addItem(withTitle: T("Oynani yopiş", "Close Window", "Закрыть окно"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         fileItem.submenu = file
         let editItem = NSMenuItem(); main.addItem(editItem)
-        let edit = NSMenu(title: "Edit")
-        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-        let redo = edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        let edit = NSMenu(title: T("Tahrir", "Edit", "Правка"))
+        edit.addItem(withTitle: T("Qaytariş", "Undo", "Отменить"), action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: T("Qayta bajariş", "Redo", "Повторить"), action: Selector(("redo:")), keyEquivalent: "z")
         redo.keyEquivalentModifierMask = [.command, .shift]
         edit.addItem(.separator())
-        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.addItem(withTitle: T("Qirqiş", "Cut", "Вырезать"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: T("Nusxalaş", "Copy", "Скопировать"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: T("Joylaş", "Paste", "Вставить"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: T("Hammasini tanlaş", "Select All", "Выбрать все"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         return main
     }
@@ -58,14 +58,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        ClipboardStore.shared.saveNow()
+        ClipboardStore.shared.saveNow(wait: true)
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         // maxdock://finder?path=… (Dock'dagi Max Finder yorlig'idan)
         if let link = urls.first(where: { $0.scheme == "maxdock" }) {
             let p = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value
-            FinderWindow.show(path: p.map { URL(fileURLWithPath: $0) })
+            let dir = p.map { URL(fileURLWithPath: $0) }
+            if Module.files.isOn { FinderWindow.show(path: dir) }
+            else {
+                // Max Finder moduli o'chiq — tizim Finder'i ochiladi
+                NSWorkspace.shared.open([dir ?? URL(fileURLWithPath: NSHomeDirectory())], withApplicationAt: URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"), configuration: NSWorkspace.OpenConfiguration())
+            }
             return
         }
         let local = urls.filter(\.isFileURL)
@@ -83,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             else { FinderIntegration.revealInSystemFinder(local) }
             return
         }
-        ConverterWindow.show(files: local)
+        if Module.converter.isOn { ConverterWindow.show(files: local) }
     }
 }
 
@@ -152,7 +157,10 @@ final class AppController: NSObject, NSPopoverDelegate {
         case .snap: on && Perms.accessibility && SnapController.shared.dragEnabled ? SnapController.shared.startDrag() : SnapController.shared.stopDrag()
         case .altTab: break
         case .dockPreview: on && Perms.accessibility ? DockPreviewController.shared.start() : DockPreviewController.shared.stop()
-        case .audio, .awake: if Module.audio.isOn || Module.awake.isOn { AudioModel.shared.start() }
+        case .audio, .awake:
+            // Modul o'chirilsa uyg'oq rejim ham to'xtaydi (aks holda Mac hech qachon uxlamay, tugmasi esa yashirin qolardi)
+            if m == .awake, !on, AwakeModel.shared.on { AwakeModel.shared.stop() }
+            if Module.audio.isOn || Module.awake.isOn { AudioModel.shared.start() }
         case .converter: break
         case .tidy: on ? TidyModel.shared.start() : TidyModel.shared.stop()
         case .voice: on ? VoiceEngine.shared.start() : VoiceEngine.shared.stop()
@@ -247,11 +255,18 @@ final class AppController: NSObject, NSPopoverDelegate {
         guard let b = statusItem?.button else { return }
         let muted = AudioModel.shared.micMuted && Module.audio.isOn
         let listening = VoiceEngine.shared.listening
-        let name = listening ? "mic.fill" : muted ? "mic.slash.fill" : (AwakeModel.shared.on ? "cup.and.saucer.fill" : "dock.rectangle")
-        let img = NSImage(systemSymbolName: name, accessibilityDescription: "Max Dock")
-        img?.isTemplate = !(muted || listening)
+        let awake = AwakeModel.shared.on && Module.awake.isOn
+        let name = listening ? "mic.fill" : muted ? "mic.slash.fill" : (awake ? "cup.and.saucer.fill" : "dock.rectangle")
+        var img = NSImage(systemSymbolName: name, accessibilityDescription: "Max Dock")
+        if muted || listening {
+            // Qizil belgi: shablon bo'lmagan rasmga tint ta'sir qilmaydi — rangni belgining o'ziga beramiz
+            img = img?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [.systemRed]))
+            img?.isTemplate = false
+        } else {
+            img?.isTemplate = true
+        }
         b.image = img
-        b.contentTintColor = muted || listening ? .systemRed : nil
+        b.contentTintColor = nil
     }
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {

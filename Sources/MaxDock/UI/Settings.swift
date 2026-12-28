@@ -221,7 +221,7 @@ struct GeneralPage: View {
 
             SectionTitle(text: T("RUXSATLAR", "PERMISSIONS", "РАЗРЕШЕНИЯ"))
             SettingsGroup {
-                perm("Accessibility", T("Tugmalar, joylaş, oyna joylaş, Alt-Tab, Dock körinişlari, Max Ovoz matn kiritişi",
+                perm(T("Accessibility", "Accessibility", "Универсальный доступ"), T("Tugmalar, joylaş, oyna joylaş, Alt-Tab, Dock körinişlari, Max Ovoz matn kiritişi",
                                         "Shortcuts, pasting, snapping, Alt-Tab, Dock previews, Max Ovoz typing",
                                         "Сочетания, вставка, раскладка окон, Alt-Tab, превью Dock, ввод текста Max Ovoz"), ok: ax) { Perms.askAccessibility() }
                 perm(T("Ekranni yozib oliş", "Screen Recording", "Запись экрана"),
@@ -229,7 +229,7 @@ struct GeneralPage: View {
                 perm(T("Mikrofon", "Microphone", "Микрофон"), "Max Ovoz", ok: mic, last: true) { Perms.askMicrophone { _ in mic = Perms.microphone } }
             }
 
-            SectionTitle(text: T("YANGILANISH", "UPDATES", "ОБНОВЛЕНИЯ"))
+            SectionTitle(text: T("YANGILANIŞ", "UPDATES", "ОБНОВЛЕНИЯ"))
             UpdateCard(updater: updater)
         }
         .onReceive(timer) { _ in ax = Perms.accessibility; screen = Perms.screen; mic = Perms.microphone }
@@ -237,7 +237,7 @@ struct GeneralPage: View {
 
     func perm(_ title: String, _ sub: String, ok: Bool, last: Bool = false, ask: @escaping () -> Void) -> some View {
         SettingRow(title: title, sub: sub, last: last) {
-            if ok { Label(T("Berilgan", "Granted", "Выдано"), systemImage: "checkmark.circle.fill").font(.system(size: 12.5)).foregroundStyle(Theme.green) }
+            if ok { Label(T("Berilgan", "Granted", "Разрешено"), systemImage: "checkmark.circle.fill").font(.system(size: 12.5)).foregroundStyle(Theme.green) }
             else { Button(T("Ruxsat beriş", "Grant", "Разрешить"), action: ask).buttonStyle(AccentButtonStyle()) }
         }
     }
@@ -262,6 +262,8 @@ struct ModulePage: View {
                     .toggleStyle(.switch).labelsHidden().tint(Theme.toggle)
             }.padding(.bottom, 6)
 
+            // Modul o'chiq bo'lsa faqat sozlamalari xiralashadi — yoqish tugmasining o'zi aniq ko'rinib turadi
+            Group {
             let keys = HK.allCases.filter { $0.module == module }
             if !keys.isEmpty {
                 SectionTitle(text: T("TUGMALAR", "SHORTCUTS", "СОЧЕТАНИЯ КЛАВИШ"))
@@ -281,8 +283,9 @@ struct ModulePage: View {
             }
 
             content
+            }
+            .opacity(module.isOn ? 1 : 0.55)
         }
-        .opacity(module.isOn ? 1 : 0.55)
     }
 
     @ViewBuilder var content: some View {
@@ -504,7 +507,7 @@ struct AudioSettings: View {
                     ForEach(a.outputs) { Text($0.name).tag($0.id) }
                 }.labelsHidden().frame(width: 240)
             }
-            SettingRow(title: "Sample rate") {
+            SettingRow(title: T("Diskretlaş çastotasi", "Sample rate", "Частота дискретизации")) {
                 Picker("", selection: Binding(get: { a.rate }, set: { a.setRate($0) })) {
                     ForEach(a.rates, id: \.self) { Text(AudioModel.rateText($0)).tag($0) }
                 }.labelsHidden().frame(width: 120)

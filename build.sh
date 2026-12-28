@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Max Dock 1.0 — Apple Silicon uchun .app va .dmg yig'ish
 # Ishlatish:  ./build.sh            (versiya: .version)
-#             ./build.sh 1.0.1      (yangi versiya)
+#             ./build.sh 1.0.2      (yangi versiya)
 set -e
 setopt pipefail
 cd "$(dirname "$0")"

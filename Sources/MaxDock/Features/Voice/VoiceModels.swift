@@ -76,6 +76,10 @@ final class VoiceModels: ObservableObject {
                 }
                 progress[m.id] = nil
                 rescan()
+                // Tanlangan model hali yo'q bo'lsa — yangi yuklangani tanlanadi; har holda darhol xotiraga olinadi
+                // (ilgari qayta ishga tushirmaguncha "model yo'q" bo'lib turardi)
+                let eng = VoiceEngine.shared
+                if eng.modelID != m.id, !isReady(eng.modelID) { eng.modelID = m.id } else { eng.reloadModels() }
                 Toast.show(T("Model yuklandi: \(m.title)", "Model ready: \(m.title)", "Модель загружена: \(m.title)"), nil,
                            icon: "waveform", color: Theme.coral, seconds: 2)
             } catch {
@@ -90,22 +94,30 @@ final class VoiceModels: ObservableObject {
     func delete(_ m: VoiceModelInfo) {
         try? FileManager.default.removeItem(at: VoiceModels.url(m))
         rescan()
+        // Ishlatilayotgan model o'chirilgan bo'lsa — xotiradan ham chiqariladi
+        VoiceEngine.shared.reloadModels()
     }
 
     /// .gz ni yuklab, gunzip bilan ochadi
     nonisolated static func fetchGz(_ from: URL, to: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
+        let fm = FileManager.default
         let (tmp, resp) = try await URLSession.download(from: from, progress: progress)
         guard (resp as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true else {
+            try? fm.removeItem(at: tmp)
             throw NSError(domain: "voice", code: 2, userInfo: [NSLocalizedDescriptionKey: "HTTP \((resp as? HTTPURLResponse)?.statusCode ?? 0)"])
         }
-        let gz = to.appendingPathExtension("gz")
-        try? FileManager.default.removeItem(at: gz)
-        try FileManager.default.moveItem(at: tmp, to: gz)
+        // Alohida vaqtinchalik nom bilan ochamiz va faqat to'liq tayyor bo'lgach joyiga qo'yamiz:
+        // yarim ochilgan fayl "yuklangan model" bo'lib ko'rinmaydi, ikki parallel yuklash bir-birini buzmaydi
+        let part = to.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).part")
+        let gz = part.appendingPathExtension("gz")
+        defer { try? fm.removeItem(at: gz); try? fm.removeItem(at: part) }
+        try fm.moveItem(at: tmp, to: gz)
         let r = Shell.run("/usr/bin/gunzip", ["-f", gz.path])
-        guard r.status == 0, FileManager.default.fileExists(atPath: to.path) else {
-            try? FileManager.default.removeItem(at: gz)
+        guard r.status == 0, fm.fileExists(atPath: part.path) else {
             throw NSError(domain: "voice", code: 3, userInfo: [NSLocalizedDescriptionKey: "gunzip: \(r.out)"])
         }
+        if fm.fileExists(atPath: to.path) { _ = try fm.replaceItemAt(to, withItemAt: part) }
+        else { try fm.moveItem(at: part, to: to) }
     }
 }
 
@@ -127,7 +139,7 @@ private final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unc
         moved = dst
     }
     func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let e = error { cont?.resume(throwing: e) }
+        if let e = error { if let m = moved { try? FileManager.default.removeItem(at: m) }; cont?.resume(throwing: e) }
         else if let m = moved, let r = task.response { cont?.resume(returning: (m, r)) }
         else { cont?.resume(throwing: URLError(.unknown)) }
         cont = nil

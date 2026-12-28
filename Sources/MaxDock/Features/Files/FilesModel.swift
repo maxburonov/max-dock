@@ -112,10 +112,13 @@ final class FolderSizes: ObservableObject {
         let op = BlockOperation()
         op.addExecutionBlock { [weak op] in
             let s = FolderSizes.compute(u) { op?.isCancelled ?? true }
+            // Kuchli havola: aks holda navbat op'ni bo'shatgach "bekor qilingan" deb natija tashlab yuborilardi
+            let held = op
             DispatchQueue.main.async {
                 let me = FolderSizes.shared
-                if me.pending[u] === op { me.pending[u] = nil }
-                guard let s, !(op?.isCancelled ?? true) else { return }
+                let cancelled = held?.isCancelled ?? true
+                if me.pending[u] === held { me.pending[u] = nil }
+                guard let s, !cancelled else { return }
                 me.cache[u] = s
                 me.bump()
             }
@@ -250,6 +253,8 @@ final class PaneModel: ObservableObject, Identifiable {
     private var watchedPath: String?
     private var watchGen = 0
     private var gen = 0
+    /// Hozir `items` qaysi joylashuvga tegishli
+    private var loadedLoc: Location?
 
     init(_ loc: Location) { location = loc; reload() }
 
@@ -273,14 +278,23 @@ final class PaneModel: ObservableObject, Identifiable {
     private func comparator(_ a: FileItem, _ b: FileItem) -> Bool {
         if a.isFolderLike != b.isFolderLike { return a.isFolderLike }
         func sz(_ i: FileItem) -> Int64 { i.isDir ? (FolderSizes.shared.size(i.url) ?? -1) : (i.size ?? 0) }
-        let r: Bool
+        // Kamayish tartibi — argumentlarni almashtirib (teng kalitlarda "!r" tartibni buzardi)
+        let (x, y) = ascending ? (a, b) : (b, a)
         switch sortKey {
-        case .name: r = a.name.localizedStandardCompare(b.name) == .orderedAscending
-        case .date: r = (a.modified ?? .distantPast) < (b.modified ?? .distantPast)
-        case .size: r = sz(a) < sz(b)
-        case .kind: r = a.kind.localizedStandardCompare(b.kind) == .orderedAscending
+        case .name: break
+        case .date:
+            let dx = x.modified ?? .distantPast, dy = y.modified ?? .distantPast
+            if dx != dy { return dx < dy }
+        case .size:
+            let sx = sz(x), sy = sz(y)
+            if sx != sy { return sx < sy }
+        case .kind:
+            let c = x.kind.localizedStandardCompare(y.kind)
+            if c != .orderedSame { return c == .orderedAscending }
         }
-        return ascending ? r : !r
+        let c = x.name.localizedStandardCompare(y.name)
+        if c != .orderedSame { return c == .orderedAscending }
+        return x.url.path < y.url.path
     }
 
     var selectedItems: [FileItem] { shown.filter { selection.contains($0.url) } }
@@ -295,8 +309,8 @@ final class PaneModel: ObservableObject, Identifiable {
         reload()
     }
 
-    func goBack() { guard let l = back.popLast() else { return }; fwd.append(location); location = l; selection = []; reload() }
-    func goForward() { guard let l = fwd.popLast() else { return }; back.append(location); location = l; selection = []; reload() }
+    func goBack() { guard let l = back.popLast() else { return }; fwd.append(location); location = l; selection = []; filter = ""; reload() }
+    func goForward() { guard let l = fwd.popLast() else { return }; back.append(location); location = l; selection = []; filter = ""; reload() }
 
     func goUp() {
         switch location {
@@ -316,6 +330,14 @@ final class PaneModel: ObservableObject, Identifiable {
         let loc = location
         let hidden = FilesPrefs.showHidden
         if !silent { loading = true; error = nil }
+        // Sekin diskda eski papka qatorlari yangi yo'l ostida turib qolmasin
+        if loadedLoc != loc {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self, g == self.gen, self.loadedLoc != loc else { return }
+                if !self.items.isEmpty { self.items = [] }
+                if !self.loading { self.loading = true }
+            }
+        }
         watch()
         DispatchQueue.global(qos: .userInitiated).async {
             var out: [FileItem] = []
@@ -327,13 +349,17 @@ final class PaneModel: ObservableObject, Identifiable {
                                                                            options: hidden ? [] : [.skipsHiddenFiles])
                     out = urls.compactMap { FileItem(url: $0) }
                 } catch {
-                    err = error.localizedDescription
+                    let code = (error as NSError).code
+                    err = code == NSFileReadNoPermissionError
+                        ? T("Bu papkaga ruxsat yöq", "You don’t have permission to open this folder", "Нет доступа к этой папке")
+                        : error.localizedDescription
                 }
             case .archive(let a, let p):
                 if let idx = ArchiveIndex.load(a) { out = idx.children(of: p) } else { err = T("Arxivni öqib bölmadi", "Couldn’t read the archive", "Не удалось прочитать архив") }
             }
             DispatchQueue.main.async {
                 guard g == self.gen else { return }
+                self.loadedLoc = loc
                 if self.items != out { self.items = out }
                 if self.error != err { self.error = err }
                 if self.loading { self.loading = false }
@@ -359,12 +385,12 @@ final class PaneModel: ObservableObject, Identifiable {
             guard fd >= 0 else { return }
             DispatchQueue.main.async {
                 guard let self, g == self.watchGen else { close(fd); return }
-                let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete], queue: .main)
+                let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete, .revoke], queue: .main)
                 var pending = false
                 src.setEventHandler { [weak self] in
                     guard !pending else { return }
                     pending = true
-                    let gone = src.data.contains(.delete) || src.data.contains(.rename)
+                    let gone = src.data.contains(.delete) || src.data.contains(.rename) || src.data.contains(.revoke)
                     // Nusxalash paytida papka tez-tez o'zgaradi — kamroq yangilaymiz
                     let delay = FileOps.shared.activeCount > 0 ? 1.5 : 0.25
                     DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
@@ -443,8 +469,11 @@ enum FolderFrecency {
 // MARK: - Formatlash
 
 enum Fmt {
-    static let bytes: ByteCountFormatter = { let f = ByteCountFormatter(); f.countStyle = .file; return f }()
-    static func size(_ b: Int64?) -> String { b.map { bytes.string(fromByteCount: $0) } ?? "—" }
+    /// Ilova tilida, "Zero KB" o'rniga raqam bilan; istalgan oqimdan chaqirsa bo'ladi
+    static func size(_ b: Int64?) -> String {
+        guard let b else { return "—" }
+        return b.formatted(.byteCount(style: .file, allowedUnits: .all, spellsOutZero: false, includesActualByteCount: false).locale(Lang.current.locale))
+    }
     static let date: DateFormatter = {
         let f = DateFormatter(); f.dateStyle = .medium; f.timeStyle = .short; f.doesRelativeDateFormatting = true; return f
     }()

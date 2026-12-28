@@ -9,8 +9,11 @@ final class VoiceHUD {
     private var panel: FloatingPanel?
     private var hideWork: DispatchWorkItem?
     private let state = HUDState()
+    /// Har ko'rsatishda oshadi: eski yashirish animatsiyasi yangi yozuv panelini yopib qo'ymasin
+    private var showGen = 0
 
     func show() {
+        showGen += 1
         hideWork?.cancel()
         state.phase = .listening
         let p = panel ?? FloatingPanel(key: false)
@@ -26,18 +29,23 @@ final class VoiceHUD {
 
     func finishing() { state.phase = .finishing }
 
+    /// "Yozilmoqda…" dan qaytib yana eshitish
+    func resume() { state.phase = .listening }
+
     func hide(after: Double = 0, empty: Bool = false) {
         if empty { state.phase = .empty }
         hideWork?.cancel()
-        let w = DispatchWorkItem { Task { @MainActor in self.hideNow() } }
+        let g = showGen
+        let w = DispatchWorkItem { Task { @MainActor in if self.showGen == g { self.hideNow() } } }
         hideWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + after, execute: w)
     }
 
     private func hideNow() {
         guard let p = panel, p.isVisible else { return }
+        let g = showGen
         NSAnimationContext.runAnimationGroup({ ctx in ctx.duration = 0.15; p.animator().alphaValue = 0 },
-                                             completionHandler: { Task { @MainActor in p.orderOut(nil) } })
+                                             completionHandler: { Task { @MainActor in if self.showGen == g { p.orderOut(nil) } } })
     }
 
     private func place(_ p: FloatingPanel) {
@@ -77,8 +85,11 @@ struct VoiceHUDView: View {
                     Text(sub).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Kbd(text: "esc")
+                Kbd(text: "⎋")
+                    .contentShape(Rectangle())
                     .onTapGesture { engine.cancel() }
+                    .help(T("Bekor qiliş (Esc)", "Cancel (Esc)", "Отменить (Esc)"))
+                    .accessibilityLabel(T("Bekor qiliş", "Cancel", "Отменить"))
             }
             if engine.liveHUD, !engine.partial.isEmpty || !engine.committed.isEmpty {
                 (Text(String(engine.committed.suffix(120))) + Text(engine.committed.isEmpty || engine.partial.isEmpty ? "" : " ") + Text(engine.partial).foregroundColor(Theme.muted))
@@ -106,6 +117,8 @@ struct VoiceHUDView: View {
     var sub: String {
         let lang = engine.currentLang.isEmpty ? (engine.modelInfo?.id ?? "") : engine.currentLang
         let t = String(format: "%d:%02d", engine.seconds / 60, engine.seconds % 60)
+        // "qo'yib yuborilsa tugaydi" faqat eshitayotganda ma'noli
+        guard state.phase == .listening else { return "\(lang) · \(t)" }
         let how = engine.mode == .hold
             ? T("qöyib yuborilsa tugaydi", "release to finish", "отпустите, чтобы закончить")
             : T("yana bosilsa tugaydi", "press again to finish", "нажмите ещё раз, чтобы закончить")

@@ -110,7 +110,7 @@ final class ConverterModel: ObservableObject {
                 return false
             }
             if !ok.isEmpty {
-                Toast.show(T("Tayyor: \(ok.count) ta fayl", "Done: \(ok.count) files", "Готово: \(ok.count)"),
+                Toast.show(T("Tayyor: \(ok.count) ta fayl", ok.count == 1 ? "Done: 1 file" : "Done: \(ok.count) files", "Готово: \(ok.count)"),
                            ok.first?.output?.lastPathComponent, icon: "checkmark", color: Theme.brown,
                            actions: [ToastAction(title: T("Körsatiş", "Show", "Показать")) {
                                RevealInFinder.show(ok.compactMap(\.output))
@@ -148,7 +148,13 @@ final class ConverterModel: ObservableObject {
     }
 
     func clearFinished() {
-        jobs.removeAll { if case .running = $0.state { return false } else { return true } }
+        // Faqat tugaganlar: navbatda turgan ishlar ro'yxatdan yo'qolib, ko'rinmasdan bajarilib qolmasin
+        jobs.removeAll {
+            switch $0.state {
+            case .running, .waiting: return false
+            default: return true
+            }
+        }
     }
 }
 
@@ -174,7 +180,8 @@ enum Convert {
             case .wav24: args += ["-vn", "-c:a", "pcm_s24le"]
             case .flac: args += ["-vn", "-c:a", "flac"]
             case .m4a: args += ["-vn", "-c:a", "aac", "-b:a", "256k"]
-            case .mp4: args += ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "320k",
+            // H.264 + yuv420p toq o'lchamni qabul qilmaydi — juft songa yaxlitlaymiz
+            case .mp4: args += ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "320k",
                                 "-movflags", "+faststart"]
             default: throw ConvError.unsupported
             }
@@ -222,6 +229,8 @@ enum Convert {
             p.terminationHandler = { proc in
                 out.fileHandleForReading.readabilityHandler = nil
                 err.fileHandleForReading.readabilityHandler = nil
+                // Xato matnining oxirgi qismi hali o'qilmagan bo'lishi mumkin
+                if proc.terminationStatus != 0, let rest = try? err.fileHandleForReading.readToEnd() { errBuf.append(rest) }
                 if proc.terminationStatus == 0 {
                     c.resume()
                 } else {
@@ -239,9 +248,10 @@ enum Convert {
         // EXIF burilishini hisobga olamiz (iPhone rasmlari yonboshlab chiqmasin)
         let p = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         let maxPx = max(p?[kCGImagePropertyPixelWidth] as? Int ?? 0, p?[kCGImagePropertyPixelHeight] as? Int ?? 0)
-        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                                     kCGImageSourceCreateThumbnailWithTransform: true,
-                                     kCGImageSourceThumbnailMaxPixelSize: max(1, maxPx)]
+        var opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                     kCGImageSourceCreateThumbnailWithTransform: true]
+        // O'lcham noma'lum bo'lsa cheklov qo'ymaymiz (aks holda 1×1 pikselli rasm chiqardi)
+        if maxPx > 0 { opts[kCGImageSourceThumbnailMaxPixelSize] = maxPx }
         guard var img = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary) else { throw ConvError.unsupported }
         var type = UTType.png
         var props: [CFString: Any] = [:]
@@ -317,6 +327,7 @@ enum Convert {
     static func videoNative(src: URL, dst: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
         let asset = AVURLAsset(url: src)
         guard let s = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else { throw ConvError.unsupported }
+        guard s.supportedFileTypes.contains(.mp4) else { throw ConvError.needFFmpeg }
         s.outputURL = dst
         s.outputFileType = .mp4
         s.shouldOptimizeForNetworkUse = true
@@ -387,7 +398,7 @@ struct ConverterView: View {
                 ModuleBadge(module: .converter, size: 28)
                 Text(T("Tez konvertor", "Quick converter", "Быстрый конвертер")).font(.system(size: 17, weight: .bold))
                 Spacer()
-                Kbd(text: HK.convert.key?.display ?? "")
+                if let k = HK.convert.key?.display { Kbd(text: k) }
             }
             .padding(.top, 14)
 
@@ -400,7 +411,7 @@ struct ConverterView: View {
                            "или в Finder: правый клик → Службы → Max Dock — Convert"))
                         .font(.system(size: 11.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                 } else {
-                    Text(T("\(model.pending.count) ta fayl tanlandi", "\(model.pending.count) files selected", "Выбрано файлов: \(model.pending.count)"))
+                    Text(T("\(model.pending.count) ta fayl tanlandi", model.pending.count == 1 ? "1 file selected" : "\(model.pending.count) files selected", "Выбрано файлов: \(model.pending.count)"))
                         .font(.system(size: 14, weight: .semibold))
                     Text(model.pending.prefix(3).map(\.lastPathComponent).joined(separator: ", "))
                         .font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(1)
@@ -449,7 +460,7 @@ struct ConverterView: View {
                     Button(T("Tozalaş", "Clear", "Очистить")) { model.clearFinished() }.buttonStyle(GhostButtonStyle())
                 }
                 Spacer()
-                Button(T("Konvertatsiya", "Convert", "Конвертировать")) { model.start() }
+                Button(T("Ögiriş", "Convert", "Конвертировать")) { model.start() }
                     .buttonStyle(AccentButtonStyle())
                     .disabled(model.pending.isEmpty || model.running)
             }
@@ -496,9 +507,9 @@ struct JobRow: View {
                 Button {
                     if let o = job.output { RevealInFinder.show([o]) }
                 } label: {
-                    Text("✓ " + ByteCountFormatter.string(fromByteCount: s, countStyle: .file)).font(.system(size: 12))
+                    Text("✓ " + Fmt.size(s)).font(.system(size: 12))
                         .foregroundStyle(Theme.green)
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).help(T("Finderʼda körsatiş", "Show in Finder", "Показать в Finder"))
             case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.coral)
             }
         }

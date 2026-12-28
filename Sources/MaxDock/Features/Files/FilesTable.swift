@@ -178,6 +178,8 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
             cell.imageView?.image = FileIcons.icon(for: item)
             cell.textField?.stringValue = item.name
             cell.textField?.delegate = self
+            // Qayta ishlatilgan katak tahrirlanadigan bo'lib qolmasin
+            if editingURL != item.url { cell.textField?.isEditable = false }
             cell.textField?.textColor = item.isHidden ? .secondaryLabelColor : .labelColor
             if item.tags.isEmpty { cell.tags.attributedStringValue = NSAttributedString(string: "") }
             else {
@@ -291,16 +293,44 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
         tf.isEditable = true
         tf.isSelectable = true
         tf.delegate = self
-        tv.window?.makeFirstResponder(tf)
-        if let ed = tf.currentEditor() {
-            let base = rows[row].isDir ? tf.stringValue : (tf.stringValue as NSString).deletingPathExtension
-            ed.selectedRange = NSRange(location: 0, length: base.utf16.count)
+        guard tv.window?.makeFirstResponder(tf) == true, let ed = tf.currentEditor() else {
+            // Tahrir boshlanmadi — "nom yozilmoqda" holatida qotib qolmaymiz
+            editingURL = nil
+            tf.isEditable = false
+            return
         }
+        let base = rows[row].isDir ? tf.stringValue : (tf.stringValue as NSString).deletingPathExtension
+        ed.selectedRange = NSRange(location: 0, length: base.utf16.count)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
-        if sel == #selector(NSResponder.cancelOperation(_:)) { cancelled = true }
+        if sel == #selector(NSResponder.cancelOperation(_:)) {
+            // Esc: abortEditing "tahrir tugadi" xabarini yubormaydi — o'zimiz yakunlaymiz,
+            // aks holda editingURL tozalanmay jadval boshqa yangilanmay qolardi
+            cancelled = true
+            control.abortEditing()
+            endRename(control as? NSTextField, refocus: true)
+            return true
+        }
         return false
+    }
+
+    /// Nom yozish holatini yopadi (takror chaqirilsa — hech narsa qilmaydi)
+    private func endRename(_ tf: NSTextField?, refocus: Bool) {
+        guard let url = editingURL else { return }
+        fresh = nil
+        editingURL = nil
+        tf?.isEditable = false
+        let new = (tf?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let item = rows.first { $0.url == url }
+        let wasCancelled = cancelled
+        cancelled = false
+        if refocus { table?.window?.makeFirstResponder(table) }
+        if let item {
+            tf?.stringValue = item.name
+            if !wasCancelled, !new.isEmpty, new != item.name { hooks.rename(item, new) }
+        }
+        reload()
     }
 
     func controlTextDidEndEditing(_ obj: Notification) {
@@ -313,19 +343,8 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in self?.beginRename(url) }
             return
         }
-        fresh = nil
-        editingURL = nil
-        tf.isEditable = false
-        let new = tf.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let item = rows.first { $0.url == url }
-        let wasCancelled = cancelled
-        cancelled = false
-        table?.window?.makeFirstResponder(table)
-        if let item {
-            tf.stringValue = item.name
-            if !wasCancelled, !new.isEmpty, new != item.name { hooks.rename(item, new) }
-        }
-        reload()
+        // Fokusni faqat Enter/Tab bilan tugaganda jadvalga qaytaramiz; boshqa joyga bosilgan bo'lsa — tortib olmaymiz
+        endRename(tf, refocus: movement == NSReturnTextMovement || movement == NSTabTextMovement || movement == NSBacktabTextMovement)
     }
 
     // MARK: Sudrash
@@ -343,7 +362,7 @@ final class FileTableCoordinator: NSObject, NSTableViewDataSource, NSTableViewDe
         else { tv.setDropRow(-1, dropOperation: .on) }
         if urls.contains(where: { dest.path == $0.path || dest.path.hasPrefix($0.path + "/") }) { return [] }
         // Bir xil papkaga ko'chirish ma'nosiz
-        if urls.allSatisfy({ $0.deletingLastPathComponent().standardizedFileURL == dest.standardizedFileURL }) && !NSEvent.modifierFlags.contains(.option) { return [] }
+        if urls.allSatisfy({ FSInfo.sameFolder($0.deletingLastPathComponent(), dest) }) && !NSEvent.modifierFlags.contains(.option) { return [] }
         let va = Volumes.shared.volume(of: urls[0]), vb = Volumes.shared.volume(of: dest)
         let sameVolume = va != nil && va?.url == vb?.url
         let mods = NSEvent.modifierFlags

@@ -45,6 +45,7 @@ final class DockPreviewController {
         if let m = clickMon { NSEvent.removeMonitor(m) }
         moveMon = nil
         clickMon = nil
+        trailing?.cancel(); trailing = nil
         hide()
     }
 
@@ -73,7 +74,16 @@ final class DockPreviewController {
         return m.y - f.minY < max(bottom, 4) + reach && bottom >= left && bottom >= right
             || m.x - f.minX < max(left, 4) + reach && left > bottom
             || f.maxX - m.x < max(right, 4) + reach && right > bottom
-            || (bottom < 5 && left < 5 && right < 5 && (m.y - f.minY < 120)) // Dock yashiringan
+            || (bottom < 5 && left < 5 && right < 5 && hiddenDockNear(m, f)) // Dock yashiringan
+    }
+
+    /// Avtomatik yashirinadigan Dock qaysi chetda bo'lsa — o'sha chetga yaqinlikni tekshiramiz
+    private func hiddenDockNear(_ m: CGPoint, _ f: CGRect) -> Bool {
+        switch UserDefaults(suiteName: "com.apple.dock")?.string(forKey: "orientation") {
+        case "left": return m.x - f.minX < 120
+        case "right": return f.maxX - m.x < 120
+        default: return m.y - f.minY < 120
+        }
     }
 
     private func mouseMoved() {
@@ -117,8 +127,8 @@ final class DockPreviewController {
         if item.pid == suppressed { return }
         suppressed = nil
         hideWork?.cancel()
-        if item.pid == currentPID, panel?.isVisible == true { return }
         hoverWork?.cancel()
+        if item.pid == currentPID, panel?.isVisible == true { return }
         let w = DispatchWorkItem { Task { @MainActor in DockPreviewController.shared.show(item) } }
         hoverWork = w
         let wait = panel?.isVisible == true ? 0.05 : delay
@@ -138,7 +148,11 @@ final class DockPreviewController {
         let url: URL? = AX.attr(el, kAXURLAttribute)
         let title: String = AX.attr(el, kAXTitleAttribute) ?? ""
         let running = NSWorkspace.shared.runningApplications.first { app in
-            if let url, let b = app.bundleURL { return b.standardizedFileURL.path == url.standardizedFileURL.path }
+            if let url, let b = app.bundleURL {
+                if b.standardizedFileURL.path == url.standardizedFileURL.path { return true }
+                // Symlink/firmlink orqali farq qiladigan yo'llar (masalan Safari)
+                return b.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path
+            }
             return app.localizedName == title
         }
         guard let app = running, let frame = AX.frame(el) else { return nil }
@@ -148,6 +162,8 @@ final class DockPreviewController {
 
     private func show(_ item: DockItem) {
         if item.pid == suppressed { return }
+        // Kutish paytida sichqoncha belgidan ketib qolgan — ko'rinish chiqmaydi
+        guard NSMouseInRect(NSEvent.mouseLocation, item.frame.insetBy(dx: -6, dy: -6), false) else { return }
         let wins = WindowList.current(pid: item.pid)
         guard !wins.isEmpty else { hide(); return }
         currentPID = item.pid
@@ -186,14 +202,16 @@ final class DockPreviewController {
         } else {
             o = NSPoint(x: icon.midX - size.width / 2, y: icon.maxY + 8)             // Dock pastda
         }
-        o.x = min(max(o.x, f.minX + 8), f.maxX - size.width - 8)
-        o.y = min(max(o.y, f.minY + 8), f.maxY - size.height - 30)
+        // Avval o'ng/yuqori chegara, oxirida chap/pastki — panel katta bo'lsa ham boshlanishi ekranda qoladi
+        o.x = max(min(o.x, f.maxX - size.width - 8), f.minX + 8)
+        o.y = max(min(o.y, f.maxY - size.height - 30), f.minY + 8)
         p.setFrameOrigin(o)
     }
 
     private func scheduleHide() {
-        guard panel?.isVisible == true, hideWork == nil || hideWork?.isCancelled == true else { return }
+        // Sichqoncha Dock'dan ketdi — kutilayotgan ko'rsatish ham bekor (panel hali chiqmagan bo'lsa ham)
         hoverWork?.cancel()
+        guard panel?.isVisible == true, hideWork == nil || hideWork?.isCancelled == true else { return }
         let w = DispatchWorkItem { Task { @MainActor in DockPreviewController.shared.hide() } }
         hideWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: w)
@@ -202,6 +220,7 @@ final class DockPreviewController {
     func hide() {
         hideWork?.cancel()
         hideWork = nil
+        hoverWork?.cancel()
         currentPID = nil
         panel?.orderOut(nil)
     }
@@ -222,24 +241,37 @@ struct DockPreviewView: View {
     @ObservedObject var model: DockPreviewModel
     @ObservedObject var thumbs: Thumbnails
 
+    /// Karta kengligi ekranga qarab: 6 ta oyna 1440 pt ekranga ham sig'adi
+    private var cardWidth: CGFloat {
+        let n = CGFloat(max(1, min(model.windows.count, 6)))
+        let avail = ScreenGeo.mouseScreen.visibleFrame.width - 16 - 32
+        return max(120, min(210, ((avail - 10 * (n - 1)) / n).rounded(.down) - 16))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 if let u = model.appURL { Image(nsImage: IconCache.icon(u.path)).resizable().frame(width: 22, height: 22) }
                 Text(model.appName).font(.system(size: 14, weight: .bold))
-                Text(T("\(model.windows.count) ta oyna", "\(model.windows.count) windows", "окон: \(model.windows.count)"))
+                Text(T("\(model.windows.count) ta oyna", model.windows.count == 1 ? "1 window" : "\(model.windows.count) windows", "окон: \(model.windows.count)"))
                     .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                if model.windows.count > 6 {
+                    Text("+\(model.windows.count - 6)").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
+                        .help(T("Qolganlari Alt-Tab orqali", "The rest are in Alt-Tab", "Остальные — в Alt-Tab"))
+                }
             }
             HStack(spacing: 10) {
                 ForEach(model.windows.prefix(6)) { w in
                     ZStack(alignment: .topTrailing) {
-                        WindowCard(win: w, image: thumbs.image(w.id), selected: model.hovered == w.id, accent: .white, width: 210)
+                        WindowCard(win: w, image: thumbs.image(w.id), selected: model.hovered == w.id, accent: .white, width: cardWidth)
                             .onHover { h in model.hovered = h ? w.id : (model.hovered == w.id ? nil : model.hovered) }
                             .onTapGesture { DockPreviewController.shared.pick(w) }
                         Button { DockPreviewController.shared.close(w) } label: {
                             Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
                                 .frame(width: 20, height: 20).background(Circle().fill(Color.black.opacity(0.7)))
                         }.buttonStyle(.plain).padding(4)
+                            .help(T("Oynani yopiş", "Close window", "Закрыть окно"))
+                            .accessibilityLabel(T("Oynani yopiş", "Close window", "Закрыть окно"))
                     }
                 }
             }

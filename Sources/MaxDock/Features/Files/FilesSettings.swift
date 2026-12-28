@@ -14,6 +14,14 @@ final class FilesPrefsModel: ObservableObject {
     @Published var defaultViewer = FinderIntegration.isDefaultViewer
     @Published var busy = false
 
+    /// Max Finder oynasida o'zgartirilgan sozlamalar (ikki panel, ko'rib chiqish, yashirin fayllar) bu yerda ham yangilanadi
+    func sync() {
+        if dual != FilesPrefs.dual { dual = FilesPrefs.dual }
+        if preview != FilesPrefs.preview { preview = FilesPrefs.preview }
+        if hidden != FilesPrefs.showHidden { hidden = FilesPrefs.showHidden }
+        if folderSizes != FilesPrefs.folderSizes { folderSizes = FilesPrefs.folderSizes }
+    }
+
     func refreshDock() {
         DispatchQueue.global(qos: .utility).async {
             let v = FinderIntegration.inDock
@@ -105,7 +113,7 @@ struct FilesSettings: View {
                     Toggle("", isOn: $m.replaceReveal).toggleStyle(.switch).labelsHidden().tint(Theme.toggle)
                 }
                 SettingRow(title: T("Papkalarni har doim Max Finderʼda oçiş", "Open folders from other apps in Max Finder", "Открывать папки из других программ в Max Finder"),
-                           sub: T("Tizim darajasida: boşqa dasturlar papkani oçganda Max Finder işga tüşadi. Finderʼga qaytariş uçun öçirib qöying",
+                           sub: T("Tizim darajasida: boşqa dasturlar papkani oçganda Max Finder işga tuşadi. Finderʼga qaytariş uçun öçirib qöying",
                                   "System-wide: other apps that open a folder will use Max Finder. Switch off to go back to Finder",
                                   "На уровне системы: другие программы будут открывать папки в Max Finder. Выключите, чтобы вернуть Finder"), last: true) {
                     Toggle("", isOn: Binding(get: { m.defaultViewer }, set: { m.setDefaultViewer($0) })).toggleStyle(.switch).labelsHidden().tint(Theme.toggle).disabled(m.busy)
@@ -116,6 +124,6 @@ struct FilesSettings: View {
                 Button(T("Şablonlar papkasi", "Templates folder", "Папка шаблонов")) { FinderState.openTemplatesFolder() }.buttonStyle(GhostButtonStyle())
             }
         }
-        .onAppear { m.refreshDock(); m.defaultViewer = FinderIntegration.isDefaultViewer }
+        .onAppear { m.sync(); m.refreshDock(); m.defaultViewer = FinderIntegration.isDefaultViewer }
     }
 }

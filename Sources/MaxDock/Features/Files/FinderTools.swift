@@ -258,17 +258,24 @@ final class HEICModel: ObservableObject {
     @Published var trashOriginals = false
     @Published var running = false
     @Published var done = 0
+    /// "Bekor" bosilganda navbatdagi rasmlar o'girilmaydi
+    private let stop = CancelFlag()
 
     init(_ urls: [URL]) { self.urls = urls }
 
+    func cancel() { stop.set() }
+
     func run(finished: @escaping () -> Void) {
+        guard !running else { return }
         running = true
         done = 0
+        let stop = self.stop
         let q = Int(quality), side = maxSide, trash = trashOriginals, list = urls
         DispatchQueue.global(qos: .userInitiated).async {
             var outs: [URL] = []
             var converted: [URL] = []
             for (i, u) in list.enumerated() {
+                if stop.isSet { break }
                 let dir = u.deletingLastPathComponent()
                 let out = FileOps.uniqueURL(dir.appendingPathComponent(u.deletingPathExtension().lastPathComponent + ".jpg"))
                 var args = ["-s", "format", "jpeg", "-s", "formatOptions", "\(q)"]
@@ -276,6 +283,7 @@ final class HEICModel: ObservableObject {
                 args += [u.path, "--out", out.path]
                 let r = FSShell.run("/usr/bin/sips", args)
                 if r.status == 0, FileManager.default.fileExists(atPath: out.path) { outs.append(out); converted.append(u) }
+                else { try? FileManager.default.removeItem(at: out) }   // yarim yozilgan fayl qolmasin
                 Task { @MainActor in self.done = i + 1 }
             }
             Task { @MainActor in
@@ -284,8 +292,12 @@ final class HEICModel: ObservableObject {
                     FileOps.shared.created(outs, title: T("HEIC → JPG: \(outs.count)", "Converted \(outs.count) HEIC to JPG", "HEIC → JPG: \(outs.count)"))
                     if trash { FileOps.shared.trash(converted) }
                 }
-                Toast.show(T("Tayyor: \(outs.count) ta rasm", "Done: \(outs.count) photos", "Готово: \(outs.count) фото"), nil,
-                           icon: outs.isEmpty ? "exclamationmark.triangle.fill" : "checkmark", color: outs.isEmpty ? Theme.amber : Theme.green)
+                let failed = list.count - outs.count
+                // Foydalanuvchi o'zi bekor qilgan — "bo'lmadi" degan xabar chiqmaydi
+                if !(stop.isSet && outs.isEmpty) { Toast.show(outs.isEmpty ? T("Rasmlarni ögirib bölmadi", "Couldn't convert the photos", "Не удалось конвертировать фото")
+                                        : T("Tayyor: \(outs.count) ta rasm", outs.count == 1 ? "Done: 1 photo" : "Done: \(outs.count) photos", "Готово: \(outs.count) фото"),
+                           failed > 0 && !outs.isEmpty && !stop.isSet ? T("\(failed) tasi ögirilmadi", "\(failed) not converted", "Не конвертировано: \(failed)") : nil,
+                           icon: outs.isEmpty ? "exclamationmark.triangle.fill" : "checkmark", color: outs.isEmpty ? Theme.amber : Theme.green) }
                 finished()
             }
         }
@@ -302,12 +314,12 @@ struct HEICView: View {
             Text(T("HEIC → JPG", "Convert HEIC → JPG", "HEIC → JPG")).font(.system(size: 17, weight: .bold))
             Text(T("\(m.urls.count) ta rasm", "\(m.urls.count) photos", "Фото: \(m.urls.count)")).font(.system(size: 12)).foregroundColor(.secondary)
             HStack {
-                Text(T("Sifat", "Quality", "Качество")).frame(width: 90, alignment: .leading)
+                Text(T("Sifat", "Quality", "Качество")).frame(width: 120, alignment: .leading)
                 Slider(value: $m.quality, in: 50...100, step: 5)
                 Text("\(Int(m.quality))%").frame(width: 44, alignment: .trailing).monospacedDigit()
             }
             HStack {
-                Text(T("Eng katta tomon", "Max size", "Макс. сторона")).frame(width: 90, alignment: .leading)
+                Text(T("Eng katta tomon", "Max size", "Макс. сторона")).frame(width: 120, alignment: .leading)
                 Picker("", selection: $m.maxSide) {
                     Text(T("Asl ölçam", "Original", "Оригинал")).tag(0)
                     Text("4096 px").tag(4096)
@@ -331,14 +343,25 @@ struct HEICView: View {
     }
 }
 
+/// Fon ishini to'xtatish belgisi (oqimlararo xavfsiz)
+final class CancelFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var on = false
+    func set() { lock.lock(); on = true; lock.unlock() }
+    var isSet: Bool { lock.lock(); defer { lock.unlock() }; return on }
+}
+
 @MainActor
 enum HEICWindow {
     private static var win: NSWindow?
 
     static func show(_ urls: [URL], on parent: NSWindow?, done: @escaping () -> Void) {
         let m = HEICModel(urls)
-        let v = HEICView(m: m, close: { SheetHost.close(win); win = nil },
-                         go: { m.run { SheetHost.close(win); win = nil; done() } })
-        win = SheetHost.present(v, on: parent, size: CGSize(width: 440, height: 270))
+        // Har oyna o'zini yopadi: ikkinchi marta ochilganda birinchisining tugmasi yangisini yopib qo'ymaydi
+        var mine: NSWindow?
+        let shut = { SheetHost.close(mine); if win === mine { win = nil }; mine = nil }
+        let v = HEICView(m: m, close: { m.cancel(); shut() }, go: { m.run { shut(); done() } })
+        mine = SheetHost.present(v, on: parent, size: CGSize(width: 440, height: 270))
+        win = mine
     }
 }

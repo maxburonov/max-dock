@@ -134,7 +134,7 @@ final class DownloadTask: NSObject, URLSessionDownloadDelegate, @unchecked Senda
 }
 
 enum Installer {
-    enum InstallError: Error { case mount(String), notFound, wrongApp, notWritable, translocated }
+    enum InstallError: Error { case mount(String), notFound, wrongApp, notWritable, translocated, damaged }
 
     /// Ilova yangilanishi mumkin bo'lgan joydami? (DMG ichidan yoki "translocation"dan ishlayotgan bo'lsa — yo'q)
     static func canSelfUpdate() -> Bool {
@@ -166,6 +166,11 @@ enum Installer {
         else { throw InstallError.wrongApp }
         let c = Shell.run("/usr/bin/ditto", [app.path, staged.path])
         guard c.status == 0 else { throw InstallError.mount(c.out) }
+        // Yuklab olish yoki nusxalashda buzilgan ilova o'rnatilmaydi (imzo butunligi tekshiriladi)
+        guard Shell.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", staged.path]).status == 0 else {
+            try? fm.removeItem(at: staged)
+            throw InstallError.damaged
+        }
         return staged
     }
 
@@ -243,8 +248,7 @@ final class AutoUpdater: ObservableObject {
                     await self.check(silent: true)
                     // Siz ilovada ishlayotganda (oyna ochiq) o'zi yopilib qolmasin
                     let tried = UserDefaults.standard.object(forKey: "update.lastAuto") as? Date
-                    if self.autoInstall, self.isAvailable, tried.map({ Date().timeIntervalSince($0) > 86_400 }) ?? true, Installer.canSelfUpdate(), !ConverterModel.shared.running,
-                       !SettingsWindow.isVisible {
+                    if self.autoInstall, self.isAvailable, tried.map({ Date().timeIntervalSince($0) > 86_400 }) ?? true, Installer.canSelfUpdate(), !AutoUpdater.busy {
                         UserDefaults.standard.set(Date(), forKey: "update.lastAuto")
                         await self.install()
                     }
@@ -252,6 +256,12 @@ final class AutoUpdater: ObservableObject {
                 try? await Task.sleep(nanoseconds: 12 * 3_600_000_000_000)
             }
         }
+    }
+
+    /// Foydalanuvchi ishlayapti: fayl ko'chirilmoqda, ovoz yozilmoqda, oyna ochiq — ilovani o'zimiz yopmaymiz
+    static var busy: Bool {
+        ConverterModel.shared.running || SettingsWindow.isVisible || FinderWindow.isOpen || VoiceEngine.shared.listening
+            || FileOps.shared.jobs.contains { $0.state == .running || $0.state == .waiting }
     }
 
     func check(silent: Bool = false) async {
@@ -303,6 +313,11 @@ final class AutoUpdater: ObservableObject {
             let staged = try await Task.detached { try Installer.stage(dmg: dmg, expectedVersion: version) }.value
             try? FileManager.default.removeItem(at: dmg)
             try Installer.replaceAndRelaunch(with: staged)
+            // Bu yerga faqat ilova yopilmay qolsa yetib kelamiz — "o'rnatilmoqda"da qotib qolmasin
+            state = .available(version)
+        } catch Installer.InstallError.damaged {
+            state = .failed(T("Yuklangan fayl buzilgan — qayta urinib köring", "The download is damaged — please try again",
+                              "Загруженный файл повреждён — попробуйте ещё раз"))
         } catch Installer.InstallError.wrongApp {
             state = .failed(T("Yuklangan fayl Max Dock emas — örnatilmadi", "The download isn't Max Dock — not installed",
                               "Загруженный файл — не Max Dock, установка отменена"))
@@ -322,7 +337,8 @@ struct UpdateCard: View {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.triangle.2.circlepath.circle.fill").font(.title2).foregroundStyle(Theme.brand)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 13.5, weight: .semibold))
+                    Text(title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(failed ? Theme.coral : Color.primary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(T("Joriy versiya: \(UpdateConfig.currentVersion)", "Current version: \(UpdateConfig.currentVersion)",
                            "Текущая версия: \(UpdateConfig.currentVersion)"))
                         .font(.system(size: 11.5)).foregroundStyle(Theme.muted)
@@ -335,12 +351,14 @@ struct UpdateCard: View {
                 Text(r.notes).font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(6)
             }
             Toggle(T("Yangilanişlarni avtomatik tekşiriş", "Check for updates automatically",
-                     "Автоматически проверять обновления"), isOn: $updater.autoCheck).toggleStyle(.switch)
+                     "Автоматически проверять обновления"), isOn: $updater.autoCheck).toggleStyle(.switch).tint(Theme.toggle)
             Toggle(T("Topilsa — özi örnatsin", "Install updates automatically", "Устанавливать автоматически"),
-                   isOn: $updater.autoInstall).toggleStyle(.switch).disabled(!updater.autoCheck)
+                   isOn: $updater.autoInstall).toggleStyle(.switch).tint(Theme.toggle).disabled(!updater.autoCheck)
         }
         .card(16)
     }
+
+    private var failed: Bool { if case .failed = updater.state { return true } else { return false } }
 
     var title: String {
         switch updater.state {

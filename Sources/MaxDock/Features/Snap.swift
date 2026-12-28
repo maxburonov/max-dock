@@ -44,6 +44,7 @@ final class SnapController {
     private var downMon: Any?
     private var dragWindow: AXUIElement?
     private var dragStart: CGPoint?
+    private var dragStartSize: CGSize?
     private var dragMoved = false
     private var lastCheck = Date.distantPast
     private var pending: (SnapLayout, NSScreen)?
@@ -51,8 +52,8 @@ final class SnapController {
 
     func apply(_ layout: SnapLayout) {
         guard Perms.accessibility else {
-            Toast.show(T("Accessibility ruxsati kerak", "Accessibility permission needed", "Нужен Универсальный доступ"),
-                       icon: "lock", color: Theme.green,
+            Toast.show(T("Accessibility ruxsati kerak", "Accessibility permission needed", "Нужно разрешение «Универсальный доступ»"),
+                       icon: "lock", color: Module.snap.color,
                        actions: [ToastAction(title: T("Ruxsat beriş", "Grant", "Разрешить")) { Perms.askAccessibility() }])
             return
         }
@@ -71,7 +72,10 @@ final class SnapController {
     private func isSnapped(_ ax: CGRect, _ screen: NSScreen) -> Bool {
         let f = screen.visibleFrame
         return SnapLayout.allCases.contains { l in
-            let r = ScreenGeo.flip(l.rect(in: f))
+            // Joylashda qo'llangan oraliq (gap) bilan solishtiramiz — aks holda oraliq > 0 bo'lsa "joylangan" deb tanilmaydi
+            var lr = l.rect(in: f)
+            if gap > 0 { lr = lr.insetBy(dx: gap / 2, dy: gap / 2) }
+            let r = ScreenGeo.flip(lr)
             return abs(r.minX - ax.minX) < 3 && abs(r.minY - ax.minY) < 3 && abs(r.width - ax.width) < 3
         }
     }
@@ -123,6 +127,7 @@ final class SnapController {
             if f.contains(m) && m.y - f.minY < 40 {
                 dragWindow = w
                 dragStart = f.origin
+                dragStartSize = f.size
             }
         }
     }
@@ -131,6 +136,12 @@ final class SnapController {
         guard let w = dragWindow else { return }
         guard Date().timeIntervalSince(lastCheck) > 0.06 else { return }
         lastCheck = Date()
+        // O'lcham o'zgaryapti — bu ko'chirish emas, yuqori chetdan/burchakdan cho'zish: joylamaymiz
+        if let s0 = dragStartSize, let f = AX.frame(w), abs(f.width - s0.width) > 2 || abs(f.height - s0.height) > 2 {
+            dragWindow = nil
+            if pending != nil { pending = nil; hideOverlay() }
+            return
+        }
         if !dragMoved {
             // Faol oyna haqiqatan siljiyaptimi?
             guard let p = AX.point(w), let s = dragStart, hypot(p.x - s.x, p.y - s.y) > 4 else { return }
@@ -151,8 +162,12 @@ final class SnapController {
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(m, $0.frame, false) }) else { return nil }
         let f = screen.frame, e: CGFloat = 6, corner: CGFloat = 60
         var l: SnapLayout?
-        let nearL = m.x <= f.minX + e, nearR = m.x >= f.maxX - e
-        let nearT = m.y >= screen.visibleFrame.maxY - e, nearB = m.y <= f.minY + e
+        // Ikki ekran tutashgan chet — joylash cheti emas (oynani narigi ekranga olib o'tishga xalaqit bermasin)
+        func open(_ p: NSPoint) -> Bool { !NSScreen.screens.contains { $0 !== screen && NSMouseInRect(p, $0.frame, false) } }
+        let nearL = m.x <= f.minX + e && open(NSPoint(x: f.minX - 2, y: m.y))
+        let nearR = m.x >= f.maxX - e && open(NSPoint(x: f.maxX + 2, y: m.y))
+        let nearT = m.y >= screen.visibleFrame.maxY - e && open(NSPoint(x: m.x, y: f.maxY + 2))
+        let nearB = m.y <= f.minY + e && open(NSPoint(x: m.x, y: f.minY - 2))
         if nearL && m.y > f.maxY - corner - 30 { l = .tl }
         else if nearL && m.y < f.minY + corner { l = .bl }
         else if nearR && m.y > f.maxY - corner - 30 { l = .tr }

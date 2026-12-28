@@ -80,7 +80,7 @@ enum QueryParser {
         if let g = take(#"tag:(\S+)"#, from: &s) {
             let t = g[1].prefix(1).uppercased() + g[1].dropFirst()
             q.tag = t
-            q.chips.append(QChip(icon: "tag", text: T("Yorliq: \(t)", "Tag is \(t)", "Тег: \(t)")))
+            q.chips.append(QChip(icon: "tag", text: T("Yorliq: \(FinderTag.title(t))", "Tag is \(FinderTag.title(t))", "Тег: \(FinderTag.title(t))")))
         }
         if let g = take(#"(?:bigger than|larger than|more than|over|>|katta|больше)\s*(\d+(?:[.,]\d+)?)\s*(kb|mb|gb|кб|мб|гб)"#, from: &s) {
             let n = Double(g[1].replacingOccurrences(of: ",", with: ".")) ?? 0
@@ -105,14 +105,14 @@ enum QueryParser {
             let days = (u.hasPrefix("w") || u.hasPrefix("h") || u.hasPrefix("н")) ? 7 : ((u.hasPrefix("m") || u.hasPrefix("o") || u.hasPrefix("м")) ? 30 : 365)
             q.since = cal.date(byAdding: .day, value: -days, to: sod)
             q.chips.append(QChip(icon: "calendar", text: T("Oxirgi \(days) kun", "Last \(days) days", "Последние \(days) дн.")))
-        } else if take(#"\b(?:yesterday|kecha|вчера)\b"#, from: &s) != nil {
+        } else if take(#"(?<![\p{L}])(?:yesterday|kecha|keça|вчера)(?![\p{L}])"#, from: &s) != nil {
             q.since = cal.date(byAdding: .day, value: -1, to: sod)
             q.chips.append(QChip(icon: "calendar", text: T("Keça", "Since yesterday", "Со вчера")))
         } else if take(#"(?<![\p{L}])(?:today|bugun|сегодня)(?![\p{L}])"#, from: &s) != nil {
             q.since = sod
             q.chips.append(QChip(icon: "calendar", text: T("Bugun", "Today", "Сегодня")))
         }
-        if let g = take(#"(?<![\p{L}])(?:in|в|ichida)\s+(\S+)"#, from: &s) {
+        if let g = take(#"(?<![\p{L}])(?:in|в|ichida|içida)\s+(\S+)"#, from: &s) {
             q.folderName = g[1]
             q.chips.append(QChip(icon: "folder", text: T("Papka: \(g[1])", "In \(g[1])", "В папке: \(g[1])")))
         }
@@ -263,6 +263,8 @@ final class PaletteModel: ObservableObject {
 
     private func start(_ p: ParsedQuery, scope: URL?) {
         stop()
+        // stop() bayroqni o'chiradi — natija kelguncha "Qidirilmoqda…" ko'rinsin, "topilmadi" emas
+        searching = true
         let q = NSMetadataQuery()
         q.predicate = p.predicate()
         if let s = scope { q.searchScopes = [s] }
@@ -301,9 +303,12 @@ final class PaletteModel: ObservableObject {
             out.append(URL(fileURLWithPath: path))
         }
         q.enableUpdates()
+        // Jonli natijalar tartibi o'zgarsa ham foydalanuvchi tanlagan qator o'sha fayl bo'lib qolsin
+        let cur = selected > 0 ? current?.url : nil
         results = Array(out.prefix(60))
         if finished { searching = false }
-        if selected >= entries.count { selected = 0 }
+        if let cur, let i = entries.firstIndex(where: { $0.url == cur }) { selected = i }
+        else if selected >= entries.count { selected = 0 }
     }
 
     func stop() {
@@ -379,7 +384,7 @@ struct PaletteView: View {
     private var searchRow: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.system(size: 16)).foregroundColor(.secondary)
-            TextField(T("Nima qidiramiz? masalan: wav oxirgi 30 kun in MAXBRO", "Search anything — e.g. wav last 30 days in MAXBRO", "Что ищем? например: wav последние 30 дней в MAXBRO"), text: $m.text)
+            TextField(T("Nima qidiramiz? masalan: wav oxirgi 30 kun içida MAXBRO", "Search anything — e.g. wav last 30 days in MAXBRO", "Что ищем? например: wav последние 30 дней в MAXBRO"), text: $m.text)
                 .textFieldStyle(.plain).font(.system(size: 17))
                 .focused($focus)
                 .onAppear { DispatchQueue.main.async { focus = true } }
