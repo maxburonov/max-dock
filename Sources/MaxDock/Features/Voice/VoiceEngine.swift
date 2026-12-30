@@ -37,6 +37,17 @@ final class VoiceEngine: ObservableObject {
     @Published var inputUID: String = UserDefaults.standard.string(forKey: "voice.input") ?? "" {
         didSet { UserDefaults.standard.set(inputUID, forKey: "voice.input") }
     }
+    /// Qurilma UID'si → kirish kanali (1 dan). Ko'p kanalli interfeyslarda (Apollo va h.k.) mikrofon 1-kanalda bo'lmasligi mumkin
+    @Published var inputChannels: [String: Int] = UserDefaults.standard.dictionary(forKey: "voice.channels") as? [String: Int] ?? [:] {
+        didSet { UserDefaults.standard.set(inputChannels, forKey: "voice.channels") }
+    }
+    /// Yozuv olinadigan qurilma: tanlangani, u ulanmagan bo'lsa — tizimdagi joriy kirish
+    var inputDevice: AudioDevice? {
+        let all = AudioModel.shared.inputs
+        if !inputUID.isEmpty, let d = all.first(where: { $0.uid == inputUID }) { return d }
+        let def = CA.defaultDevice(input: true)
+        return all.first { $0.id == def }
+    }
 
     // Holat
     @Published private(set) var listening = false
@@ -383,7 +394,7 @@ final class VoiceEngine: ObservableObject {
     private func startAudio() throws {
         let eng = AVAudioEngine()
         // Audio moduli o'chiq bo'lsa qurilmalar ro'yxati bo'sh turadi — tanlangan mikrofon jimgina e'tiborsiz qolmasin
-        if !inputUID.isEmpty, AudioModel.shared.devices.isEmpty { AudioModel.shared.refresh() }
+        if AudioModel.shared.devices.isEmpty { AudioModel.shared.refresh() }
         if !inputUID.isEmpty, let dev = AudioModel.shared.devices.first(where: { $0.uid == inputUID && $0.inputs > 0 }) {
             var id = dev.id
             if let unit = eng.inputNode.audioUnit {
@@ -393,20 +404,30 @@ final class VoiceEngine: ObservableObject {
         let input = eng.inputNode
         let inFmt = input.outputFormat(forBus: 0)
         guard inFmt.sampleRate > 0, inFmt.channelCount > 0 else { throw NSError(domain: "voice", code: 5, userInfo: [NSLocalizedDescriptionKey: "No input device"]) }
-        guard let outFmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false),
-              let conv = AVAudioConverter(from: inFmt, to: outFmt) else { throw NSError(domain: "voice", code: 6, userInfo: [NSLocalizedDescriptionKey: "Audio converter"]) }
+        // Kanalni o'zimiz ajratamiz: konvertor ko'p kanaldan monoga o'tkazganda qaysi kanal olinishini tanlab bo'lmaydi
+        let channel = inputDevice.flatMap { inputChannels[$0.uid] } ?? 1
+        guard channel >= 1, channel <= Int(inFmt.channelCount) else {
+            throw NSError(domain: "voice", code: 7, userInfo: [NSLocalizedDescriptionKey:
+                T("\(channel)-kanal mavjud emas — Max Ovoz sozlamalarida boşqa kanalni tanlang",
+                  "Channel \(channel) is not available — pick another one in Max Ovoz settings",
+                  "Канал \(channel) недоступен — выберите другой в настройках Max Ovoz")])
+        }
+        guard let monoFmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: inFmt.sampleRate, channels: 1, interleaved: false),
+              let outFmt = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false),
+              let conv = AVAudioConverter(from: monoFmt, to: outFmt) else { throw NSError(domain: "voice", code: 6, userInfo: [NSLocalizedDescriptionKey: "Audio converter"]) }
         converter = conv
         let q = queue
         let g = gen
         input.installTap(onBus: 0, bufferSize: 2048, format: inFmt) { [weak self] buf, _ in
             guard let self else { return }
-            // Daraja (HUD uchun)
+            guard buf.frameLength > 0, channel <= Int(buf.format.channelCount), let src = buf.floatChannelData?[channel - 1],
+                  let mono = AVAudioPCMBuffer(pcmFormat: monoFmt, frameCapacity: buf.frameLength),
+                  let dst = mono.floatChannelData?[0] else { return }
+            mono.frameLength = buf.frameLength
+            let n = Int(buf.frameLength), stride = buf.stride
+            // Daraja (HUD uchun) ham shu kanaldan
             var peak: Float = 0
-            if let ch = buf.floatChannelData?[0] {
-                let n = Int(buf.frameLength)
-                var i = 0
-                while i < n { let v = abs(ch[i]); if v > peak { peak = v }; i += 16 }
-            }
+            for i in 0..<n { let v = src[i * stride]; dst[i] = v; peak = max(peak, abs(v)) }
             let ratio = 16000.0 / inFmt.sampleRate
             let cap = AVAudioFrameCount(Double(buf.frameLength) * ratio) + 16
             guard let out = AVAudioPCMBuffer(pcmFormat: outFmt, frameCapacity: cap) else { return }
@@ -414,7 +435,7 @@ final class VoiceEngine: ObservableObject {
             var err: NSError?
             conv.convert(to: out, error: &err) { _, status in
                 if consumed { status.pointee = .noDataNow; return nil }
-                consumed = true; status.pointee = .haveData; return buf
+                consumed = true; status.pointee = .haveData; return mono
             }
             guard err == nil, out.frameLength > 0, let d = out.floatChannelData?[0] else { return }
             let pcm = Array(UnsafeBufferPointer(start: d, count: Int(out.frameLength)))
