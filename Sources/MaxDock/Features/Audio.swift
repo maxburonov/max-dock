@@ -71,6 +71,17 @@ enum CA {
         return list.reduce(0) { $0 + Int($1.mNumberChannels) }
     }
 
+    /// Kirish kanalining drayver bergan nomi (masalan Apollo'da "TALKBACK 1"); kanal 1 dan sanaladi
+    static func inputChannelName(_ id: AudioDeviceID, _ channel: Int) -> String? {
+        var a = addr(kAudioObjectPropertyElementName, kAudioDevicePropertyScopeInput, AudioObjectPropertyElement(channel))
+        guard AudioObjectHasProperty(id, &a) else { return nil }
+        var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+        var ref: Unmanaged<CFString>?
+        guard AudioObjectGetPropertyData(id, &a, 0, nil, &size, &ref) == noErr, let r = ref else { return nil }
+        let s = (r.takeRetainedValue() as String).trimmingCharacters(in: .whitespaces)
+        return s.isEmpty ? nil : s
+    }
+
     static func devices() -> [AudioDevice] {
         deviceIDs().compactMap { id in
             let outs = channels(id, input: false), ins = channels(id, input: true)

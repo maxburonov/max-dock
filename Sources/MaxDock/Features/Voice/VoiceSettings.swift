@@ -69,6 +69,16 @@ struct VoiceSettings: View {
                         ForEach(audio.inputs) { Text($0.name).tag($0.uid) }
                     }.labelsHidden().frame(width: 240)
                 }
+                if let d = e.inputDevice, d.inputs > 1 {
+                    SettingRow(title: T("Kanal", "Channel", "Канал"),
+                               sub: T("Audio interfeysda mikrofon ulangan kiriş (masalan, TALKBACK 1)", "The interface input your mic is on (e.g. TALKBACK 1)", "Вход интерфейса с микрофоном (например, TALKBACK 1)")) {
+                        Picker("", selection: Binding(get: { e.inputChannels[d.uid] ?? 1 }, set: { e.inputChannels[d.uid] = $0 })) {
+                            ForEach(Array(1...d.inputs), id: \.self) { n in
+                                Text(CA.inputChannelName(d.id, n).map { "\(n) · \($0)" } ?? "\(n)").tag(n)
+                            }
+                        }.labelsHidden().frame(width: 240)
+                    }
+                }
                 SettingRow(title: T("Mikrofon ruxsati", "Microphone permission", "Доступ к микрофону"), last: true) {
                     if mic { Text(T("Berilgan", "Granted", "Разрешено")).font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
                     else { Button(T("Ruxsat beriş", "Grant", "Разрешить")) { Perms.askMicrophone { _ in mic = Perms.microphone } }.buttonStyle(AccentButtonStyle()) }
